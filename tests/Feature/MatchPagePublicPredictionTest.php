@@ -205,6 +205,26 @@ class MatchPagePublicPredictionTest extends TestCase
         $this->assertStringContainsString(number_format(1 / 0.2617, 2), $block); // 3.82
     }
 
+    public function test_B2_double_chance_is_shown_with_fair_odds_from_unrounded_probabilities(): void
+    {
+        $match = $this->createMatch();
+        $this->mockBase($match->id);
+        $this->mockCompare(true);
+
+        $block = $this->publicBlock($this->get(route('matches.show', $match))->getContent());
+
+        $this->assertStringContainsString('data-testid="double-chance"', $block);
+        foreach ([
+            '1X' => self::V2['probability_home'] + self::V2['probability_draw'],
+            'X2' => self::V2['probability_draw'] + self::V2['probability_away'],
+            '12' => self::V2['probability_home'] + self::V2['probability_away'],
+        ] as $label => $p) {
+            $this->assertStringContainsString('data-double-chance="' . $label . '"', $block);
+            $this->assertStringContainsString(number_format($p * 100, 1) . '%', $block);
+            $this->assertStringContainsString('q. equa ' . number_format(1 / $p, 2), $block);
+        }
+    }
+
     public function test_C_public_values_match_admin_candidate_v2_column(): void
     {
         $match = $this->createMatch();

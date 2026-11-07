@@ -7,6 +7,11 @@
 @php
     $pct = fn(?float $p) => $p === null ? '–' : number_format($p, 1) . '%';
     $avg = fn(?float $v) => $v === null ? '–' : number_format($v, 2);
+    // Model fair odds (1/p) under a probability: secondary to the percentage, never a bookmaker price.
+    $fairSpan = function (?float $p) {
+        $f = \App\Support\FairOdds::fromProbability($p);
+        return new \Illuminate\Support\HtmlString('<span class="d-block text-muted small fw-normal" data-fair-odds>q. equa ' . ($f === null ? '–' : number_format($f, 2)) . '</span>');
+    };
     // Accessible match detail for W/D/L badges: focusable link; a dependency-free tooltip (script at the end) shows it on hover/focus/tap.
     // $row = structured match row from MatchController::matchRows (date, competition, phase_label, home/away, scores, venue, result).
     $badgePop = function (?array $row) {
@@ -132,6 +137,20 @@
                 </div>
                 @endforeach
             </div>
+            @php $dc = \App\Support\FairOdds::doubleChance($pp['probability_home'], $pp['probability_draw'], $pp['probability_away']); @endphp
+            @if($dc !== null)
+            <div class="row text-center g-2 mt-1" data-testid="double-chance">
+                @foreach($dc as $dcLabel => $dcProb)
+                <div class="col-4" data-double-chance="{{ $dcLabel }}">
+                    <div class="rounded py-1 bg-body-tertiary">
+                        <div class="text-muted small">{{ $dcLabel }}</div>
+                        <div class="fs-5 fw-semibold">{{ $pct($dcProb * 100) }}</div>
+                        {{ $fairSpan($dcProb) }}
+                    </div>
+                </div>
+                @endforeach
+            </div>
+            @endif
             @if($pp['fallback_used'])
             @php
                 $fbr = $pp['fallback_reason'] ?? [];
@@ -207,7 +226,7 @@
                     <thead class="table-light"><tr><th class="text-start ps-3">Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
                     <tbody>
                     @foreach($gm['total_goals'] as $line => $p)
-                        <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p['over'] * 100) }}</td><td class="pe-3">{{ $pct($p['under'] * 100) }}</td></tr>
+                        <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p['over'] * 100) }}{{ $fairSpan($p['over']) }}</td><td class="pe-3">{{ $pct($p['under'] * 100) }}{{ $fairSpan($p['under']) }}</td></tr>
                     @endforeach
                     </tbody>
                 </table>
@@ -220,8 +239,8 @@
                         <div class="card-header py-2 small fw-semibold">Entrambe segnano (BTTS)</div>
                         <div class="card-body p-2">
                             <div class="row text-center g-2">
-                                <div class="col-6"><div class="text-muted small">Sì</div><div class="fs-5 fw-semibold" data-btts="yes">{{ $pct($gm['btts']['yes'] * 100) }}</div></div>
-                                <div class="col-6"><div class="text-muted small">No</div><div class="fs-5 fw-semibold" data-btts="no">{{ $pct($gm['btts']['no'] * 100) }}</div></div>
+                                <div class="col-6"><div class="text-muted small">Sì</div><div class="fs-5 fw-semibold" data-btts="yes">{{ $pct($gm['btts']['yes'] * 100) }}</div>{{ $fairSpan($gm['btts']['yes']) }}</div>
+                                <div class="col-6"><div class="text-muted small">No</div><div class="fs-5 fw-semibold" data-btts="no">{{ $pct($gm['btts']['no'] * 100) }}</div>{{ $fairSpan($gm['btts']['no']) }}</div>
                             </div>
                         </div>
                     </div>
@@ -254,8 +273,8 @@
                             @php $a = $gm['team_goals']['away'][$line]; @endphp
                             <tr data-line="{{ $line }}">
                                 <td class="text-start ps-3">{{ $line }}</td>
-                                <td>{{ $pct($h['over'] * 100) }}</td><td>{{ $pct($h['under'] * 100) }}</td>
-                                <td>{{ $pct($a['over'] * 100) }}</td><td class="pe-3">{{ $pct($a['under'] * 100) }}</td>
+                                <td>{{ $pct($h['over'] * 100) }}{{ $fairSpan($h['over']) }}</td><td>{{ $pct($h['under'] * 100) }}{{ $fairSpan($h['under']) }}</td>
+                                <td>{{ $pct($a['over'] * 100) }}{{ $fairSpan($a['over']) }}</td><td class="pe-3">{{ $pct($a['under'] * 100) }}{{ $fairSpan($a['under']) }}</td>
                             </tr>
                         @endforeach
                         </tbody>
@@ -300,7 +319,7 @@
                         <thead class="table-light"><tr><th class="text-start ps-3">Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
                         <tbody>
                         @foreach($ca['over'] as $line => $p)
-                            <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p * 100) }}</td><td class="pe-3">{{ $pct($ca['under'][$line] * 100) }}</td></tr>
+                            <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p * 100) }}{{ $fairSpan($p) }}</td><td class="pe-3">{{ $pct($ca['under'][$line] * 100) }}{{ $fairSpan($ca['under'][$line]) }}</td></tr>
                         @endforeach
                         </tbody>
                     </table>
