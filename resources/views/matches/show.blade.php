@@ -7,6 +7,16 @@
 @php
     $pct = fn(?float $p) => $p === null ? '–' : number_format($p, 1) . '%';
     $avg = fn(?float $v) => $v === null ? '–' : number_format($v, 2);
+    // Recent-form indicator under a team name (results of the last 5 official matches; no opponent strength).
+    $formBadge = function (?array $f, string $side) {
+        if ($f === null) { return ''; }
+        $tip = 'Forma basata sui risultati delle ultime 5 partite ufficiali. Non considera la forza degli avversari.';
+        if (! $f['available']) {
+            return new \Illuminate\Support\HtmlString('<div class="small fw-normal text-muted" data-form="' . $side . '" data-form-level="n.d." title="' . e($tip) . '">Forma n.d.</div>');
+        }
+        $cls = ['Eccellente' => 'success', 'Buona' => 'info', 'Media' => 'secondary', 'Scarsa' => 'warning', 'Disastrosa' => 'danger'][$f['level']] ?? 'secondary';
+        return new \Illuminate\Support\HtmlString('<div class="fw-normal" data-form="' . $side . '" data-form-level="' . e($f['level']) . '" title="' . e($tip) . '"><span class="badge text-bg-' . $cls . '">' . e($f['level']) . '</span> <span class="text-muted small">' . (int) $f['points'] . '/15</span></div>');
+    };
     // Model fair odds (1/p) under a probability: secondary to the percentage, never a bookmaker price.
     $fairSpan = function (?float $p) {
         $f = \App\Support\FairOdds::fromProbability($p);
@@ -74,6 +84,7 @@
     <div class="d-flex align-items-center justify-content-center gap-3 py-3">
         <div class="text-end flex-fill fs-4 fw-semibold">
             <a href="{{ route('teams.show', $match->home_team_id) }}" class="link-body-emphasis text-decoration-none">{{ $match->homeTeam->name }}</a>
+            {{ $formBadge($formLevels['home'] ?? null, 'home') }}
         </div>
         <div class="text-center px-3" style="min-width:110px">
             @if($match->status === 'live')
@@ -96,6 +107,7 @@
         </div>
         <div class="text-start flex-fill fs-4 fw-semibold">
             <a href="{{ route('teams.show', $match->away_team_id) }}" class="link-body-emphasis text-decoration-none">{{ $match->awayTeam->name }}</a>
+            {{ $formBadge($formLevels['away'] ?? null, 'away') }}
         </div>
     </div>
     <div class="text-muted small text-center">

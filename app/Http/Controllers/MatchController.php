@@ -11,6 +11,7 @@ use App\Services\Analytics\UefaPhase;
 use App\Services\Analytics\PlayerRecentLoadCalculator;
 use App\Services\Analytics\TeamAgeProfileCalculator;
 use App\Services\Analytics\TeamAnalyticsCalculator;
+use App\Services\Analytics\TeamFormLevelCalculator;
 use App\Services\Analytics\TeamScheduleLoadCalculator;
 use App\Services\Analytics\TeamAbsenceImpactCalculator;
 use App\Services\Analytics\TeamAvailabilityCalculator;
@@ -240,7 +241,38 @@ class MatchController extends Controller
         // CORNER (experimental): pre-match only, computed live from the versioned artifact (nothing stored).
         $data['cornerAnalysis'] = $this->cornerAnalysis($match, $matchViewMode);
 
+        $data['formLevels'] = $this->formLevels($match);
+
         return view('matches.show', $data);
+    }
+
+    /**
+     * Recent-form level per team (last 5 official finished matches before kickoff, any competition incl. results-only).
+     *
+     * @return array{home: array, away: array}
+     */
+    private function formLevels(FootballMatch $match): array
+    {
+        if ($match->kickoff_at === null) {
+            $na = ['available' => false, 'level' => null, 'points' => null, 'matches' => 0, 'reason' => 'insufficient_matches'];
+
+            return ['home' => $na, 'away' => $na];
+        }
+
+        $levels = [];
+        foreach (['home' => (int) $match->home_team_id, 'away' => (int) $match->away_team_id] as $side => $teamId) {
+            $recent = FootballMatch::where('status', 'finished')
+                ->whereNotNull('home_score_ft')
+                ->whereNotNull('away_score_ft')
+                ->where('kickoff_at', '<', $match->kickoff_at)
+                ->where(fn ($q) => $q->where('home_team_id', $teamId)->orWhere('away_team_id', $teamId))
+                ->orderByDesc('kickoff_at')
+                ->limit(TeamFormLevelCalculator::WINDOW)
+                ->get(['id', 'status', 'kickoff_at', 'home_team_id', 'away_team_id', 'home_score_ft', 'away_score_ft']);
+            $levels[$side] = TeamFormLevelCalculator::calculate($recent, $teamId, $match->kickoff_at);
+        }
+
+        return $levels;
     }
 
     /**
