@@ -159,6 +159,7 @@ class MatchPageGoalMarketsTest extends TestCase
         foreach ($expected['multigol'] as $range => $p) {
             $this->assertStringContainsString('data-multigol="' . $range . '"', $block);
             $this->assertStringContainsString($pct($p), $block);
+            $this->assertStringContainsString('q. equa ' . number_format(1 / $p, 2), $block, "fair odds multigol {$range}");
         }
         foreach (['home', 'away'] as $side) {
             foreach ($expected['team_goals'][$side] as $p) {

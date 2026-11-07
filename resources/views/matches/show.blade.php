@@ -251,7 +251,7 @@
                         <div class="card-body p-2">
                             <div class="row text-center g-2">
                                 @foreach($gm['multigol'] as $range => $p)
-                                <div class="col-3" data-multigol="{{ $range }}"><div class="text-muted small">{{ str_replace('-', '–', $range) }}</div><div class="fw-semibold">{{ $pct($p * 100) }}</div></div>
+                                <div class="col-3" data-multigol="{{ $range }}"><div class="text-muted small">{{ str_replace('-', '–', $range) }}</div><div class="fw-semibold">{{ $pct($p * 100) }}</div>{{ $fairSpan($p) }}</div>
                                 @endforeach
                             </div>
                         </div>
