@@ -381,6 +381,93 @@
 </div>
 @endif
 
+{{-- Analisi tiri in porta — EXPERIMENTAL direct negative-binomial model (SotModelService, versioned artifact), independent home/away NB, totals by
+     convolution. Derived live, not stored. Information only. Hidden when null (not pre-match / unsupported competition). --}}
+@if(!empty($sotAnalysis))
+@php
+    $sa = $sotAnalysis;
+    $sdec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
+@endphp
+<div class="mt-4" data-testid="sot-analysis">
+    <h2 class="fs-5 fw-semibold mb-3">Analisi tiri in porta <span class="badge text-bg-secondary fw-normal align-middle">Sperimentale</span></h2>
+    @if(empty($sa['available']))
+        <p class="text-muted small mb-0" data-testid="sot-unavailable">Dati insufficienti per l'analisi dei tiri in porta di questa partita.</p>
+    @else
+        @php $sf = $sa['features']; $sLimited = min((int) ($sf['h_n10'] ?? 0), (int) ($sf['a_n10'] ?? 0)) < 5; @endphp
+        <div class="row g-3">
+            <div class="col-12 col-xl-6" data-testid="sot-expected">
+                <div class="card h-100">
+                    <div class="card-header py-2 small fw-semibold">Tiri in porta attesi</div>
+                    <div class="card-body p-2">
+                        <div class="row text-center g-2">
+                            <div class="col-4"><div class="text-muted small">{{ $match->homeTeam->name }}</div><div class="fs-5 fw-semibold" data-sot="home">{{ $sdec($sa['mu_home']) }}</div></div>
+                            <div class="col-4"><div class="text-muted small">{{ $match->awayTeam->name }}</div><div class="fs-5 fw-semibold" data-sot="away">{{ $sdec($sa['mu_away']) }}</div></div>
+                            <div class="col-4"><div class="text-muted small">Totale</div><div class="fs-5 fw-semibold" data-sot="total">{{ $sdec($sa['expected_total']) }}</div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-xl-6" data-testid="sot-total-over-under">
+                <div class="card h-100">
+                    <div class="card-header py-2 small fw-semibold">Over/Under tiri in porta totali</div>
+                    <table class="table table-sm align-middle mb-0 text-center">
+                        <thead class="table-light"><tr><th class="text-start ps-3">Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
+                        <tbody>
+                        @foreach($sa['total_lines'] as $line => $p)
+                            <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p['over'] * 100) }}{{ $fairSpan($p['over']) }}</td><td class="pe-3">{{ $pct($p['under'] * 100) }}{{ $fairSpan($p['under']) }}</td></tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-12" data-testid="sot-team-lines">
+                <div class="card">
+                    <div class="card-header py-2 small fw-semibold">Over/Under tiri in porta per squadra</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 text-center">
+                            <thead class="table-light">
+                                <tr><th class="text-start ps-3" rowspan="2">Linea</th><th colspan="2">{{ $match->homeTeam->name }}</th><th colspan="2" class="pe-3">{{ $match->awayTeam->name }}</th></tr>
+                                <tr><th>Over</th><th>Under</th><th>Over</th><th class="pe-3">Under</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach($sa['team_lines']['home'] as $line => $h)
+                                @php $aw = $sa['team_lines']['away'][$line]; @endphp
+                                <tr data-line="{{ $line }}">
+                                    <td class="text-start ps-3">{{ $line }}</td>
+                                    <td data-sot-side="home" data-sot-dir="over">{{ $pct($h['over'] * 100) }}{{ $fairSpan($h['over']) }}</td>
+                                    <td data-sot-side="home" data-sot-dir="under">{{ $pct($h['under'] * 100) }}{{ $fairSpan($h['under']) }}</td>
+                                    <td data-sot-side="away" data-sot-dir="over">{{ $pct($aw['over'] * 100) }}{{ $fairSpan($aw['over']) }}</td>
+                                    <td class="pe-3" data-sot-side="away" data-sot-dir="under">{{ $pct($aw['under'] * 100) }}{{ $fairSpan($aw['under']) }}</td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12" data-testid="sot-history">
+                <div class="card">
+                    <div class="card-header py-2 small fw-semibold">Medie storiche tiri in porta (ultime 10 partite)</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 text-center">
+                            <thead class="table-light"><tr><th class="text-start ps-3">Squadra</th><th>Fatti</th><th>Concessi</th><th class="pe-3">Partite con dati</th></tr></thead>
+                            <tbody>
+                                <tr data-team="home"><td class="text-start ps-3">{{ $match->homeTeam->name }}</td><td>{{ $sdec($sf['h_tf10'] ?? null) }}</td><td>{{ $sdec($sf['h_ta10'] ?? null) }}</td><td class="pe-3">{{ $sf['h_n10'] ?? 0 }}</td></tr>
+                                <tr data-team="away"><td class="text-start ps-3">{{ $match->awayTeam->name }}</td><td>{{ $sdec($sf['a_tf10'] ?? null) }}</td><td>{{ $sdec($sf['a_ta10'] ?? null) }}</td><td class="pe-3">{{ $sf['a_n10'] ?? 0 }}</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @if($sLimited)
+            <p class="text-muted small mt-2 mb-0" data-testid="sot-limited-history">Storico limitato: le medie si basano su meno di 5 partite con dati per almeno una delle due squadre, la stima è meno affidabile.</p>
+        @endif
+        <p class="text-muted small mt-2 mb-0" data-testid="sot-note">Modello sperimentale, solo a scopo informativo: le probabilità sono stime statistiche. Le quote eque derivano dalle probabilità del modello e non sono quote bookmaker.</p>
+    @endif
+</div>
+@endif
+
 <div class="mt-5 mb-1 pt-3 border-top"><span class="text-muted small text-uppercase fw-semibold">Quote bookmaker</span></div>
 
 {{-- Mercato 1X2 (Odds V1) — raw market information only. Certified pre-match snapshots,
