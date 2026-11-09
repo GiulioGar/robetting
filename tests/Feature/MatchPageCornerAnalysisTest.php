@@ -159,4 +159,24 @@ class MatchPageCornerAnalysisTest extends TestCase
         $this->assertStringContainsString('data-corner="total">' . number_format($expected['expected_total'], 1, ',', '') . '<', $html);
         $this->assertStringContainsString('data-line="9.5"', $html);
     }
+    public function test_F_team_lines_are_rendered_only_when_the_service_provides_them(): void
+    {
+        $match = $this->match();
+        $this->fakeService($this->availableResult(), 1);
+        $this->get(route('matches.show', $match))->assertOk()->assertDontSee('data-testid="corner-team-lines"', false);   // no lines -> nothing invented
+
+        $result = $this->availableResult();
+        $mk = fn(float $under) => ['over' => 1 - $under, 'under' => $under];
+        $result['team_lines'] = [
+            'home' => ['3.5' => $mk(0.25), '4.5' => $mk(0.40), '5.5' => $mk(0.55), '6.5' => $mk(0.70)],
+            'away' => ['3.5' => $mk(0.35), '4.5' => $mk(0.50), '5.5' => $mk(0.65), '6.5' => $mk(0.80)],
+        ];
+        $this->fakeService($result, 1);
+        $html = $this->get(route('matches.show', $match))->assertOk()->getContent();
+        $block = substr($html, strpos($html, 'data-testid="corner-team-lines"'));
+        $block = substr($block, 0, strpos($block, 'data-testid="corner-history"'));
+        $this->assertSame(8, substr_count($block, '<tr data-team='));
+        $this->assertMatchesRegularExpression('/data-team="home" data-line="4\.5">.*?60\.0%.*?q. equa 1.67.*?40\.0%.*?q. equa 2.50/s', $block);
+        $this->assertMatchesRegularExpression('/data-team="away" data-line="6\.5">.*?20\.0%.*?80\.0%/s', $block);
+    }
 }

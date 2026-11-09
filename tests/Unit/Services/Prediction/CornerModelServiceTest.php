@@ -79,6 +79,44 @@ class CornerModelServiceTest extends TestCase
         $this->assertNotEquals($all['mu_home'], $withMissing['mu_home']);
     }
 
+    public function test_team_lines_sum_to_one_and_match_the_marginal_pmf(): void
+    {
+        $svc = new CornerModelService();
+        foreach ($this->golden()['cases'] as $case) {
+            $out = $svc->predictFromFeatures($this->named($case['features']));
+            foreach (['home' => 'home_pmf', 'away' => 'away_pmf'] as $side => $pmfKey) {
+                $this->assertSame(['3.5', '4.5', '5.5', '6.5'], array_keys($out['team_lines'][$side]));
+                foreach ($out['team_lines'][$side] as $line => $p) {
+                    $this->assertEqualsWithDelta(1.0, $p['over'] + $p['under'], 1e-12);
+                    $this->assertEqualsWithDelta(array_sum(array_slice($out[$pmfKey], 0, (int) floor((float) $line) + 1)), $p['under'], 1e-12);
+                }
+                $under = array_column($out['team_lines'][$side], 'under');
+                $sorted = $under;
+                sort($sorted);
+                $this->assertSame($sorted, $under);                              // P(Under) grows with the line
+            }
+            // the team marginals are those behind the expected corners: pmf mean ~ mu
+            $mean = 0.0;
+            foreach ($out['home_pmf'] as $k => $p) {
+                $mean += $k * $p;
+            }
+            $this->assertEqualsWithDelta($out['mu_home'], $mean, 1e-4);   // pmf truncated at 30 corners
+        }
+    }
+
+    public function test_team_lines_against_a_known_negative_binomial(): void
+    {
+        // mu = 4, phi = 0.25 -> r = 4, p = 0.5: P(Y=k) = C(k+3,3) / 2^(k+4)
+        $pmf = CornerMath::nbPmf(4.0, 0.25, 30);
+        $lines = CornerModelService::teamLines($pmf);
+        $this->assertEqualsWithDelta(1 / 16, $pmf[0], 1e-12);
+        $expectedUnder35 = 0.0;
+        foreach ([0, 1, 2, 3] as $k) {
+            $expectedUnder35 += (($k + 1) * ($k + 2) * ($k + 3) / 6) / 2 ** ($k + 4);        // C(k+3,3) * 0.5^4 * 0.5^k
+        }
+        $this->assertEqualsWithDelta($expectedUnder35, $lines['3.5']['under'], 1e-12);
+        $this->assertEqualsWithDelta(1.0 - $expectedUnder35, $lines['3.5']['over'], 1e-12);
+    }
     public function test_independence_reproduces_the_product_of_marginals(): void
     {
         [$P] = CornerMath::jointPmf(5.3, 0.1, 4.2, 0.12, 0.0, 30);

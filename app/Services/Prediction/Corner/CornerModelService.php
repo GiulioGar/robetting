@@ -17,6 +17,9 @@ class CornerModelService
 {
     public const ARTIFACT_FILE = 'corner_nb_copula_v1.json';
 
+    /** Per-team Over/Under lines shown on the match page (derived from the NB marginals, no new fitting). */
+    public const TEAM_LINES = [3.5, 4.5, 5.5, 6.5];
+
     /** @var array<string, array> */
     private static array $artifacts = [];
 
@@ -73,6 +76,8 @@ class CornerModelService
 
         [$P, $mass] = CornerMath::jointPmf($muH, $phiH, $muA, $phiA, (float) $art['copula']['rho'], $k, (float) $g['x_lo'], (float) $g['x_hi'], (float) $g['dx']);
         $total = CornerMath::totalPmf($P);
+        $homePmf = CornerMath::nbPmf($muH, $phiH, $k);
+        $awayPmf = CornerMath::nbPmf($muA, $phiA, $k);
         $over = CornerMath::overProbs($total, $art['thresholds']);
         [$tMean, $tVar] = CornerMath::moments($total);
 
@@ -91,8 +96,9 @@ class CornerModelService
             'mu_home' => $muH,
             'mu_away' => $muA,
             'expected_total' => $muH + $muA,
-            'home_pmf' => CornerMath::nbPmf($muH, $phiH, $k),
-            'away_pmf' => CornerMath::nbPmf($muA, $phiA, $k),
+            'home_pmf' => $homePmf,
+            'away_pmf' => $awayPmf,
+            'team_lines' => ['home' => self::teamLines($homePmf), 'away' => self::teamLines($awayPmf)],
             'total_pmf' => $total,
             'total_mean' => $tMean,
             'total_variance' => $tVar,
@@ -101,6 +107,23 @@ class CornerModelService
             'copula_rho' => (float) $art['copula']['rho'],
             'truncated_mass' => 1.0 - $mass,
         ];
+    }
+
+    /**
+     * Over/Under per line from one team's NB marginal pmf: Under x.5 = P(Y <= floor(x.5)), Over = 1 - Under (they sum to 1).
+     *
+     * @param  float[]  $pmf
+     * @return array<string, array{over: float, under: float}>
+     */
+    public static function teamLines(array $pmf): array
+    {
+        $out = [];
+        foreach (self::TEAM_LINES as $line) {
+            $under = min(1.0, array_sum(array_slice($pmf, 0, (int) floor($line) + 1)));
+            $out[(string) $line] = ['over' => 1.0 - $under, 'under' => $under];
+        }
+
+        return $out;
     }
 
     private static function mean(array $model, array $z): float
