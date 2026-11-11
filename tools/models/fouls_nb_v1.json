@@ -1,0 +1,152 @@
+{
+ "model_key": "fouls_nb",
+ "model_version": "1.0.0",
+ "trained_years": [
+  2024,
+  2025
+ ],
+ "training_matches": 3510,
+ "trained_at": "2026-11-11T14:14:05Z",
+ "algorithm": "NegativeBinomial2 direct on fouls committed (log link, L2 alpha 0.1 home / 1.0 away on standardised features, one global dispersion per side); totals = convolution of the two independent NB pmfs (no copula)",
+ "status": "experimental",
+ "features": [
+  "h_ff5",
+  "h_fa5",
+  "h_n5",
+  "h_ff10",
+  "h_fa10",
+  "h_n10",
+  "a_ff5",
+  "a_fa5",
+  "a_n5",
+  "a_ff10",
+  "a_fa10",
+  "a_n10",
+  "lg_home",
+  "lg_away",
+  "lg_n"
+ ],
+ "feature_definition": {
+  "windows": [
+   5,
+   10
+  ],
+  "note": "last N finished matches of the team in ANY competition strictly before kickoff; a match contributes only when fouls of BOTH teams are present (a real 0 is a valid value, a missing value never is a 0); averages over the window matches that contribute (null if none); n* = those matches (a real count, 0 if none); ff = fouls committed by the team, fa = fouls suffered (= committed by the opponent); lg_* = competition-season mean of home/away fouls over earlier contributing matches, lg_n their number; home/away context = the home side and the away side use their own model (intercept, coefficients, dispersion)"
+ },
+ "imputer": {
+  "strategy": "median",
+  "values": [
+   11.8,
+   11.6,
+   5.0,
+   11.8,
+   11.666666666666666,
+   10.0,
+   11.8,
+   11.6,
+   5.0,
+   11.8,
+   11.7,
+   10.0,
+   12.077441077441078,
+   12.389669814774141,
+   174.5
+  ]
+ },
+ "scaler": {
+  "mean": [
+   11.873746438746446,
+   11.760612535612527,
+   4.785470085470085,
+   11.882787274453971,
+   11.777990548546097,
+   9.235327635327636,
+   11.836415004748359,
+   11.772245963912624,
+   4.7786324786324785,
+   11.863199249310373,
+   11.79383846606068,
+   9.225925925925926,
+   11.758251055333783,
+   12.181266327104078,
+   176.22649572649573
+  ],
+  "scale": [
+   2.277450564426912,
+   2.191640818926405,
+   0.8033865241742302,
+   1.9910931208121292,
+   1.8865677111286652,
+   2.0902445619000103,
+   2.2484118238522868,
+   2.197252623853556,
+   0.8177164778500414,
+   1.9612376495941803,
+   1.881299271076227,
+   2.1122246775687223,
+   0.8887416468550957,
+   0.8970011083575155,
+   104.129801936107
+  ]
+ },
+ "home_model": {
+  "alpha": 0.1,
+  "intercept": 2.4427225148713254,
+  "coefficients": [
+   0.014268578105303622,
+   0.006002076072288116,
+   -0.01165230759183049,
+   0.067374381820491,
+   -0.006088809629934605,
+   0.018520611911334833,
+   0.004655356444221237,
+   0.006459833394924286,
+   0.003544064952092549,
+   -0.005649270979095883,
+   0.06484339226917914,
+   -0.0017915713167576204,
+   -0.001995504636149211,
+   0.013308223212805226,
+   -0.016039699880097236
+  ],
+  "dispersion": 0.004763234151838436
+ },
+ "away_model": {
+  "alpha": 1.0,
+  "intercept": 2.4739026571577556,
+  "coefficients": [
+   0.01016673691164291,
+   0.0211088484591394,
+   -0.00010327535841900405,
+   0.0020094115303556665,
+   0.04609933854370625,
+   0.0018352087234762347,
+   0.021772014137191174,
+   -0.002092228231593837,
+   -0.003940100769002682,
+   0.0593911037950903,
+   0.001899428337888626,
+   0.0006030253688796817,
+   0.007669475153404001,
+   -0.003000818092971318,
+   -0.008420357718572413
+  ],
+  "dispersion": 0.013817247217290642
+ },
+ "max_fouls_per_side": 45,
+ "team_lines": [
+  8.5,
+  10.5,
+  12.5,
+  14.5
+ ],
+ "total_lines": [
+  18.5,
+  20.5,
+  22.5,
+  24.5,
+  26.5,
+  28.5
+ ],
+ "known_limits": "Steps 107-110: moderate discrimination (corr ~0.25-0.39), weaker in Premier League and Bundesliga; dependence home/away (rho ~0.08) ignored (no copula); 2026/27 diagnostics only, no correction applied."
+}
