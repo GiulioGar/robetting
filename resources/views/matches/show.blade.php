@@ -468,6 +468,99 @@
 </div>
 @endif
 
+{{-- Analisi falli — EXPERIMENTAL direct negative-binomial model (FoulsModelService, versioned artifact), independent home/away NB, totals by
+     convolution. Derived live, not stored. Information only. Hidden when null (not pre-match / unsupported competition). --}}
+@if(!empty($foulsAnalysis))
+@php
+    $fa = $foulsAnalysis;
+    $fdec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
+@endphp
+<div class="mt-4" data-testid="fouls-analysis">
+    <h2 class="fs-5 fw-semibold mb-3">Analisi falli <span class="badge text-bg-secondary fw-normal align-middle">Sperimentale</span></h2>
+    @if(empty($fa['available']))
+        <p class="text-muted small mb-0" data-testid="fouls-unavailable">Dati insufficienti per l'analisi dei falli di questa partita.</p>
+    @else
+        @php $fh = $fa['history']; $fLimited = min((int) $fh['home_team']['matches_10'], (int) $fh['away_team']['matches_10']) < 5; @endphp
+        <div class="row g-3">
+            <div class="col-12 col-xl-6" data-testid="fouls-expected">
+                <div class="card h-100">
+                    <div class="card-header py-2 small fw-semibold">Falli attesi</div>
+                    <div class="card-body p-2">
+                        <div class="row text-center g-2">
+                            <div class="col-4"><div class="text-muted small">{{ $match->homeTeam->name }}</div><div class="fs-5 fw-semibold" data-fouls="home">{{ $fdec($fa['mu_home']) }}</div></div>
+                            <div class="col-4"><div class="text-muted small">{{ $match->awayTeam->name }}</div><div class="fs-5 fw-semibold" data-fouls="away">{{ $fdec($fa['mu_away']) }}</div></div>
+                            <div class="col-4"><div class="text-muted small">Totale</div><div class="fs-5 fw-semibold" data-fouls="total">{{ $fdec($fa['expected_total']) }}</div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-xl-6" data-testid="fouls-total-over-under">
+                <div class="card h-100">
+                    <div class="card-header py-2 small fw-semibold">Over/Under falli totali</div>
+                    <table class="table table-sm align-middle mb-0 text-center">
+                        <thead class="table-light"><tr><th class="text-start ps-3">Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
+                        <tbody>
+                        @foreach($fa['total_lines'] as $line => $p)
+                            <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p['over'] * 100) }}{{ $fairSpan($p['over']) }}</td><td class="pe-3">{{ $pct($p['under'] * 100) }}{{ $fairSpan($p['under']) }}</td></tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-12" data-testid="fouls-team-lines">
+                <div class="card">
+                    <div class="card-header py-2 small fw-semibold">Over/Under falli per squadra</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 text-center">
+                            <thead class="table-light">
+                                <tr><th class="text-start ps-3" rowspan="2">Linea</th><th colspan="2">{{ $match->homeTeam->name }}</th><th colspan="2" class="pe-3">{{ $match->awayTeam->name }}</th></tr>
+                                <tr><th>Over</th><th>Under</th><th>Over</th><th class="pe-3">Under</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach($fa['team_lines']['home'] as $line => $h)
+                                @php $aw = $fa['team_lines']['away'][$line]; @endphp
+                                <tr data-line="{{ $line }}">
+                                    <td class="text-start ps-3">{{ $line }}</td>
+                                    <td data-fouls-side="home" data-fouls-dir="over">{{ $pct($h['over'] * 100) }}{{ $fairSpan($h['over']) }}</td>
+                                    <td data-fouls-side="home" data-fouls-dir="under">{{ $pct($h['under'] * 100) }}{{ $fairSpan($h['under']) }}</td>
+                                    <td data-fouls-side="away" data-fouls-dir="over">{{ $pct($aw['over'] * 100) }}{{ $fairSpan($aw['over']) }}</td>
+                                    <td class="pe-3" data-fouls-side="away" data-fouls-dir="under">{{ $pct($aw['under'] * 100) }}{{ $fairSpan($aw['under']) }}</td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12" data-testid="fouls-history">
+                <div class="card">
+                    <div class="card-header py-2 small fw-semibold">Medie storiche falli (ultime 5 e 10 partite)</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 text-center">
+                            <thead class="table-light">
+                                <tr><th class="text-start ps-3" rowspan="2">Squadra</th><th colspan="3">Ultime 5</th><th colspan="3" class="pe-3">Ultime 10</th></tr>
+                                <tr><th>Commessi</th><th>Subiti</th><th>Partite con dati</th><th>Commessi</th><th>Subiti</th><th class="pe-3">Partite con dati</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach(['home' => 'home_team', 'away' => 'away_team'] as $fSide => $fKey)
+                                @php $ft = $fh[$fKey]; @endphp
+                                <tr data-team="{{ $fSide }}"><td class="text-start ps-3">{{ $fSide === 'home' ? $match->homeTeam->name : $match->awayTeam->name }}</td><td>{{ $fdec($ft['committed_5']) }}</td><td>{{ $fdec($ft['suffered_5']) }}</td><td>{{ $ft['matches_5'] }}</td><td>{{ $fdec($ft['committed_10']) }}</td><td>{{ $fdec($ft['suffered_10']) }}</td><td class="pe-3">{{ $ft['matches_10'] }}</td></tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <p class="text-muted small mt-2 mb-0" data-testid="fouls-league-mean">Media della competizione in stagione (partite con dati: {{ $fh['league']['matches'] }}): casa {{ $fdec($fh['league']['home_mean']) }}, trasferta {{ $fdec($fh['league']['away_mean']) }}.</p>
+        @if($fLimited)
+            <p class="text-muted small mt-2 mb-0" data-testid="fouls-limited-history">Storico limitato: le medie si basano su meno di 5 partite con dati per almeno una delle due squadre, la stima è meno affidabile.</p>
+        @endif
+        <p class="text-muted small mt-2 mb-0" data-testid="fouls-note">Modello sperimentale, solo a scopo informativo: le probabilità sono stime statistiche. Le quote eque derivano dalle probabilità del modello e non sono quote bookmaker.</p>
+    @endif
+</div>
+@endif
+
 <div class="mt-5 mb-1 pt-3 border-top"><span class="text-muted small text-uppercase fw-semibold">Quote bookmaker</span></div>
 
 {{-- Mercato 1X2 (Odds V1) — raw market information only. Certified pre-match snapshots,

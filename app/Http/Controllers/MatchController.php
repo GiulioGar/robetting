@@ -30,6 +30,7 @@ use App\Services\Prediction\TeamHistoryMatchEligibility;
 use App\Services\DataSources\ApiFootball\ApiFootballGoalOddsSyncService;
 use App\Services\Odds\GoalMarketComparator;
 use App\Services\Prediction\Corner\CornerModelService;
+use App\Services\Prediction\Fouls\FoulsModelService;
 use App\Services\Prediction\Sot\SotModelService;
 use App\Services\Prediction\GoalMarketProbabilityCalculator;
 use App\Services\Prediction\PublicMatchPredictionService;
@@ -242,6 +243,7 @@ class MatchController extends Controller
         // CORNER (experimental): pre-match only, computed live from the versioned artifact (nothing stored).
         $data['cornerAnalysis'] = $this->cornerAnalysis($match, $matchViewMode);
         $data['sotAnalysis'] = $this->sotAnalysis($match, $matchViewMode);
+        $data['foulsAnalysis'] = $this->foulsAnalysis($match, $matchViewMode);
 
         $data['formLevels'] = $this->formLevels($match);
 
@@ -314,6 +316,29 @@ class MatchController extends Controller
 
         try {
             $result = app(SotModelService::class)->predictForMatch($match);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['available' => false, 'reason' => 'error'];
+        }
+
+        return ($result['reason'] ?? null) === 'competition_not_supported' ? null : $result;
+    }
+
+    /**
+     * "Analisi falli (sperimentale)". Same contract as sotAnalysis(): null (section hidden) outside pre-match and for competitions
+     * the model does not cover; available=false renders a discreet "insufficient data" note.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function foulsAnalysis(FootballMatch $match, string $matchViewMode): ?array
+    {
+        if ($matchViewMode !== 'pre_match') {
+            return null;
+        }
+
+        try {
+            $result = app(FoulsModelService::class)->predictForMatch($match);
         } catch (\Throwable $e) {
             report($e);
 
