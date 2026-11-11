@@ -20,7 +20,14 @@ Models (home and away separately; train = 2024/25 ONLY, test = 2025/26):
 alpha is chosen ONCE per side, SHARED by B and C, from {0.01, 0.1, 1.0} on a chronological split inside the train set (first 70% fit, last 30% score,
 criterion = sum of the B and C validation NLL); the models are then refitted on the whole train set. The test set selects nothing.
 
-Usage: py -3 tools/scripts/yellows_experiment.py --matches-tsv M.tsv --competitions-tsv C.tsv --out R.json
+Step 114 (--validate): independent check. Same features, alpha FIXED to 1.0 (Step 113 choice), train = 2024/25 + 2025/26, test = 2026/27 evaluated once.
+Three samples are reported side by side, nothing is tuned on any of them:
+  as_recorded      : yellows NULL = missing (dropped as target, skipped in windows), recorded zeros kept (incl. the 9 both-zero matches of 2026/27)
+  excl_suspect_0   : as_recorded without the both-zero matches of 2026/27 (target rows only; their cards still enter later histories as recorded)
+  null_as_zero     : sensitivity ONLY: a match whose yellows are NULL for BOTH teams but which has fouls recorded is read as 0-0 (evidence: Step 114 audit of
+                     events / player statistics), in targets, histories and training
+
+Usage: py -3 tools/scripts/yellows_experiment.py --matches-tsv M.tsv --competitions-tsv C.tsv --out R.json [--validate]
 """
 import argparse
 import bisect
@@ -54,19 +61,22 @@ def _f(v):
     return None if v in ('', 'NULL', None) else float(v)
 
 
-def load(path):
+def load(path, max_year=TEST_YEAR, null_as_zero=False):
     out = []
     with open(path, newline='', encoding='utf-8-sig') as f:
         for r in csv.DictReader(f, delimiter='\t'):
-            if int(r['year_start']) > TEST_YEAR:
-                continue                                  # 2026/27 never enters
+            if int(r['year_start']) > max_year:
+                continue                                  # 2026/27 never enters unless --validate
+            yc = (_f(r['home_yellow_cards']), _f(r['away_yellow_cards']))
+            fl = (_f(r['home_fouls']), _f(r['away_fouls']))
+            if null_as_zero and yc == (None, None) and fl[0] is not None and fl[1] is not None:
+                yc = (0.0, 0.0)
             out.append({'id': int(r['id']), 'ko': r['kickoff_at'], 'comp': int(r['competition_id']), 'season': int(r['season_id']),
-                        'year': int(r['year_start']), 'home': int(r['home_team_id']), 'away': int(r['away_team_id']),
-                        'fl': (_f(r['home_fouls']), _f(r['away_fouls'])), 'yc': (_f(r['home_yellow_cards']), _f(r['away_yellow_cards']))})
+                        'year': int(r['year_start']), 'home': int(r['home_team_id']), 'away': int(r['away_team_id']), 'fl': fl, 'yc': yc})
     return sorted(out, key=lambda m: (m['ko'], m['id']))
 
 
-def build_dataset(matches, core_ids):
+def build_dataset(matches, core_ids, years=(TRAIN_YEAR, TEST_YEAR)):
     team, league = defaultdict(list), defaultdict(list)
     for m in matches:
         oky, okf = all(v is not None for v in m['yc']), all(v is not None for v in m['fl'])
@@ -80,7 +90,7 @@ def build_dataset(matches, core_ids):
     lg_cum = {k: (np.concatenate([[0], np.cumsum([r[1] for r in v])]), np.concatenate([[0], np.cumsum([r[2] for r in v])])) for k, v in league.items()}
     rows, dropped_null = [], 0
     for m in matches:
-        if m['comp'] not in core_ids or m['year'] not in (TRAIN_YEAR, TEST_YEAR):
+        if m['comp'] not in core_ids or m['year'] not in years:
             continue
         if any(v is None for v in m['yc']):
             dropped_null += 1
@@ -127,13 +137,15 @@ def pois_pmf(mu, kmax=Y_MAX):
 
 
 def dispersion(y, mu):
-    return {'pearson_mean': float(np.mean((y - mu) ** 2 / mu)), 'var_to_mean_observed': float(y.var() / y.mean()),
+    r2 = (y - mu) ** 2 / mu
+    return {'pearson_mean': float(np.mean(r2)), 'pearson_se': float(r2.std() / math.sqrt(len(r2))), 'var_to_mean_observed': float(y.var() / y.mean()),
             'pred_var_to_mean': 1.0}                                       # Poisson: variance = mean
 
 
-def run(rows, comp_names):
+def run(rows, comp_names, train_years=(TRAIN_YEAR,), test_years=(TEST_YEAR,), fixed_alpha=None, exclude_ids=frozenset()):
     year = np.array([r['year'] for r in rows])
-    tr, te = year == TRAIN_YEAR, year == TEST_YEAR
+    tr = np.isin(year, train_years)
+    te = np.isin(year, test_years) & ~np.array([r['id'] in exclude_ids for r in rows])
     comp = np.array([r['comp'] for r in rows])
     X = np.array([r['x'] for r in rows])
     cols = {'B': [FEATS_C.index(k) for k in FEATS_B], 'C': list(range(len(FEATS_C)))}
@@ -159,13 +171,16 @@ def run(rows, comp_names):
             sel = comp == c
             base[sel] = y[tr & sel].mean() if (tr & sel).any() else y[tr].mean()
         sc = {}
-        for a in ALPHAS:
-            tot = 0.0
-            for k in ('B', 'C'):
-                w, b = fit_poisson(Z[k][inner_fit], y[inner_fit], a)
-                tot += pois_nll(y[inner_val], np.exp(Z[k][inner_val] @ w + b))
-            sc[a] = tot
-        alpha = min(sc, key=sc.get)
+        if fixed_alpha is not None:
+            alpha = fixed_alpha
+        else:
+            for a in ALPHAS:
+                tot = 0.0
+                for k in ('B', 'C'):
+                    w, b = fit_poisson(Z[k][inner_fit], y[inner_fit], a)
+                    tot += pois_nll(y[inner_val], np.exp(Z[k][inner_val] @ w + b))
+                sc[a] = tot
+            alpha = min(sc, key=sc.get)
         mu = {'A': base}
         coefs = {}
         for k in ('B', 'C'):
@@ -213,11 +228,27 @@ def main():
     ap.add_argument('--matches-tsv', required=True)
     ap.add_argument('--competitions-tsv', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--validate', action='store_true')
     a = ap.parse_args()
     t0 = time.perf_counter()
     with open(a.competitions_tsv, newline='', encoding='utf-8-sig') as f:
         comps = {int(r['id']): r['slug'] for r in csv.DictReader(f, delimiter='\t')}
     core_ids = {i for i, s in comps.items() if s in ce.CORE_SLUGS}
+    if a.validate:
+        res = {}
+        for name, naz, excl in (('as_recorded', False, False), ('excl_suspect_0', False, True), ('null_as_zero', True, False)):
+            matches = load(a.matches_tsv, max_year=2026, null_as_zero=naz)
+            rows, dropped = build_dataset(matches, core_ids, years=(2024, 2025, 2026))
+            suspect = {r['id'] for r in rows if r['year'] == 2026 and r['y']['home'] == 0 and r['y']['away'] == 0} if excl else frozenset()
+            res[name] = run(rows, comps, (2024, 2025), (2026,), 1.0, suspect)
+            res[name]['target_rows_dropped_null_yellows'] = dropped
+            res[name]['excluded_suspect_ids'] = sorted(suspect)
+            res[name]['zero_both_rows_2026'] = int(sum(1 for r in rows if r['year'] == 2026 and r['y']['home'] == 0 and r['y']['away'] == 0))
+        res['seconds'] = round(time.perf_counter() - t0, 1)
+        with open(a.out, 'w', encoding='utf-8') as f:
+            json.dump(res, f, indent=1)
+        print(json.dumps({k: (v['n_train'], v['n_test']) for k, v in res.items() if k != 'seconds'} | {'seconds': res['seconds']}))
+        return
     rows, dropped = build_dataset(load(a.matches_tsv), core_ids)
     res = run(rows, comps)
     res['target_rows_dropped_null_yellows'] = dropped
