@@ -167,17 +167,104 @@ def run(rows, comp_names, train_years=(TRAIN_YEAR,), test_years=(TEST_YEAR,), fi
     return out
 
 
+SHRINK_K = 30            # Step 109: prior weight (matches) of the historical competition-side mean, fixed a priori, never tuned
+THRESHOLDS = (8.5, 10.5, 12.5, 14.5)
+
+
+def _over_stats(p, o):
+    p = np.clip(p, 1e-12, 1 - 1e-12)
+    return {'pred_mean': float(p.mean()), 'obs_freq': float(o.mean()), 'brier': float(((p - o) ** 2).mean()),
+            'logloss': float(-(o * np.log(p) + (1 - o) * np.log(1 - p)).mean())}
+
+
+def diagnose(rows, comp_names, train_years, test_years, fixed_alpha):
+    """Step 109: A original baseline, B point-in-time league-season mean shrunk to the train competition-side mean with weight SHRINK_K,
+    C the frozen NB2 (same fit as run(), fixed alpha). Everything estimated on train only; dispersions of A/B on train."""
+    year = np.array([r['year'] for r in rows])
+    tr, te = np.isin(year, train_years), np.isin(year, test_years)
+    comp = np.array([r['comp'] for r in rows])
+    X = np.array([r['x'] for r in rows])
+    med = np.nanmedian(X[tr], axis=0)
+    Xi = np.where(np.isnan(X), med, X)
+    mean, sd = Xi[tr].mean(axis=0), Xi[tr].std(axis=0)
+    sd[sd == 0] = 1.0
+    Z = (Xi - mean) / sd
+    lg_n = np.nan_to_num(X[:, FEATS.index('lg_n')])
+    out = {'train_years': list(train_years), 'test_years': list(test_years), 'n_train': int(tr.sum()), 'n_test': int(te.sum()), 'shrink_k': SHRINK_K,
+           'sides': {}}
+    for side in ('home', 'away'):
+        y = np.array([r['y'][side] for r in rows], float)
+        lg = X[:, FEATS.index('lg_home' if side == 'home' else 'lg_away')]
+        prior = np.zeros(len(rows))
+        for c in np.unique(comp):
+            sel = comp == c
+            prior[sel] = y[tr & sel].mean() if (tr & sel).any() else y[tr].mean()
+        mu_a = prior
+        mu_b = (lg_n * np.nan_to_num(lg) + SHRINK_K * prior) / (lg_n + SHRINK_K)
+        phi_a = ce.fit_nb_dispersion(y[tr], mu_a[tr])
+        phi_b = ce.fit_nb_dispersion(y[tr], mu_b[tr])
+        w, b, phi_c = ce.fit_nb(Z[tr], y[tr], fixed_alpha[side])
+        mu_c = np.exp(Z @ w + b)
+        yt = y[te]
+        models = {'A': (mu_a, phi_a), 'B': (mu_b, phi_b), 'C': (mu_c, phi_c)}
+        pm = {k: se.nb_pmf_matrix(m[te], ph, Y_MAX) for k, (m, ph) in models.items()}
+        res = {k: se.summarize(pm[k], yt) for k in models}
+        side_out = {'dispersion': {k: models[k][1] for k in models}}
+        for k in models:
+            comps_te = comp[te]
+            within = {comp_names[int(c)]: ce.corr(res[k]['mu'][comps_te == c], yt[comps_te == c]) for c in np.unique(comps_te)}
+            side_out[k] = {**se.strip(res[k]), 'corr_within_competition': within,
+                           'mean_corr_within_competition': float(np.nanmean(list(within.values())))}
+        for a_, b_ in (('C', 'A'), ('C', 'B'), ('B', 'A')):
+            d = res[a_]['logloss_each'] - res[b_]['logloss_each']
+            side_out[f'delta_logloss_{a_}_minus_{b_}'] = {'mean': float(d.mean()), 'ci95': cj.paired_ci(d), 'first_better_share': float((d < 0).mean())}
+            side_out[f'delta_mae_{a_}_minus_{b_}'] = float(res[a_]['mae'] - res[b_]['mae'])
+        # distribution calibration on the individual thresholds
+        side_out['thresholds'] = {}
+        for k in models:
+            cdf = np.cumsum(pm[k], axis=1)
+            tv = {}
+            for t in THRESHOLDS:
+                po = 1.0 - cdf[:, int(np.floor(t))]
+                o = (yt > t).astype(float)
+                row = _over_stats(po, o)
+                row['by_competition'] = {comp_names[int(c)]: {'pred': float(np.clip(po[comp[te] == c], 0, 1).mean()), 'obs': float(o[comp[te] == c].mean()),
+                                                              'n': int((comp[te] == c).sum())} for c in np.unique(comp[te])}
+                tv[str(t)] = row
+            side_out['thresholds'][k] = tv
+        # variance diagnostic: predicted conditional variance vs squared residual, overall and by tertile of mu (C)
+        mu_t, ph = mu_c[te], phi_c
+        var_t = mu_t + ph * mu_t ** 2
+        order = np.argsort(mu_t)
+        side_out['variance_C'] = {'pred_cond_var_mean': float(var_t.mean()), 'mean_sq_resid': float(((yt - mu_t) ** 2).mean()),
+                                  'ratio_resid_over_pred': float(((yt - mu_t) ** 2).mean() / var_t.mean()),
+                                  'by_mu_tertile': [{'pred_var': float(var_t[g].mean()), 'sq_resid': float(((yt[g] - mu_t[g]) ** 2).mean())}
+                                                    for g in np.array_split(order, 3)]}
+        out["sides"][side] = side_out
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--matches-tsv', required=True)
     ap.add_argument('--competitions-tsv', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--validate', action='store_true')
+    ap.add_argument('--diagnose', action='store_true')
     a = ap.parse_args()
     t0 = time.perf_counter()
     with open(a.competitions_tsv, newline='', encoding='utf-8-sig') as f:
         comps = {int(r['id']): r['slug'] for r in csv.DictReader(f, delimiter='\t')}
     core_ids = {i for i, s in comps.items() if s in ce.CORE_SLUGS}
+    if a.diagnose:
+        rows = build_dataset(load(a.matches_tsv), core_ids, years=(2024, 2025, 2026))
+        fa = {'home': 0.1, 'away': 1.0}
+        res = {'eval_2025_26': diagnose(rows, comps, (2024,), (2025,), fa),
+               'diagnostic_2026_27_already_examined': diagnose(rows, comps, (2024, 2025), (2026,), fa)}
+        with open(a.out, 'w', encoding='utf-8') as f:
+            json.dump(res, f, indent=1)
+        print(json.dumps({'seconds': round(time.perf_counter() - t0, 1)}))
+        return
     if a.validate:
         matches = load(a.matches_tsv)
         rows = build_dataset(matches, core_ids, years=(2024, 2025, 2026))
