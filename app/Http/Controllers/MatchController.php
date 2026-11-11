@@ -31,6 +31,7 @@ use App\Services\DataSources\ApiFootball\ApiFootballGoalOddsSyncService;
 use App\Services\Odds\GoalMarketComparator;
 use App\Services\Prediction\Corner\CornerModelService;
 use App\Services\Prediction\Fouls\FoulsModelService;
+use App\Services\Prediction\Yellows\YellowsModelService;
 use App\Services\Prediction\Sot\SotModelService;
 use App\Services\Prediction\GoalMarketProbabilityCalculator;
 use App\Services\Prediction\PublicMatchPredictionService;
@@ -244,6 +245,7 @@ class MatchController extends Controller
         $data['cornerAnalysis'] = $this->cornerAnalysis($match, $matchViewMode);
         $data['sotAnalysis'] = $this->sotAnalysis($match, $matchViewMode);
         $data['foulsAnalysis'] = $this->foulsAnalysis($match, $matchViewMode);
+        $data['yellowsAnalysis'] = $this->yellowsAnalysis($match, $matchViewMode);
 
         $data['formLevels'] = $this->formLevels($match);
 
@@ -339,6 +341,29 @@ class MatchController extends Controller
 
         try {
             $result = app(FoulsModelService::class)->predictForMatch($match);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['available' => false, 'reason' => 'error'];
+        }
+
+        return ($result['reason'] ?? null) === 'competition_not_supported' ? null : $result;
+    }
+
+    /**
+     * "Analisi cartellini gialli (sperimentale)". Same contract as foulsAnalysis(): null (section hidden) outside pre-match and for competitions the
+     * model does not cover; available=false (also on a service error) renders a discreet "insufficient data" note.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function yellowsAnalysis(FootballMatch $match, string $matchViewMode): ?array
+    {
+        if ($matchViewMode !== 'pre_match') {
+            return null;
+        }
+
+        try {
+            $result = app(YellowsModelService::class)->predictForMatch($match);
         } catch (\Throwable $e) {
             report($e);
 

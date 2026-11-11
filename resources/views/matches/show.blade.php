@@ -561,6 +561,108 @@
 </div>
 @endif
 
+{{-- Analisi cartellini gialli — EXPERIMENTAL Poisson-regression mean + binomial (under-dispersed) distribution (YellowsModelService, versioned artifact),
+     independent home/away, totals by exact convolution. Player yellow cards only (no staff, reds or booking points). Derived live, not stored.
+     Information only. Hidden when null (not pre-match / unsupported competition). --}}
+@if(!empty($yellowsAnalysis))
+@php
+    $ya = $yellowsAnalysis;
+    $ydec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
+@endphp
+<div class="mt-4" data-testid="yellows-analysis">
+    <h2 class="fs-5 fw-semibold mb-3">Analisi cartellini gialli <span class="badge text-bg-secondary fw-normal align-middle">Sperimentale</span></h2>
+    @if(empty($ya['available']))
+        <p class="text-muted small mb-0" data-testid="yellows-unavailable">Dati insufficienti per l'analisi dei cartellini gialli di questa partita.</p>
+    @else
+        @php
+            $yh = $ya['history'];
+            $yLimited = min((int) $yh['home_team']['matches_10'], (int) $yh['away_team']['matches_10']) < 5;
+            $yExcluded = (int) ($yh['home_team']['excluded_10']['disputed'] ?? 0) + (int) ($yh['home_team']['excluded_10']['missing'] ?? 0)
+                + (int) ($yh['away_team']['excluded_10']['disputed'] ?? 0) + (int) ($yh['away_team']['excluded_10']['missing'] ?? 0);
+        @endphp
+        <div class="row g-3">
+            <div class="col-12 col-xl-6" data-testid="yellows-expected">
+                <div class="card h-100">
+                    <div class="card-header py-2 small fw-semibold">Gialli attesi</div>
+                    <div class="card-body p-2">
+                        <div class="row text-center g-2">
+                            <div class="col-4"><div class="text-muted small">{{ $match->homeTeam->name }}</div><div class="fs-5 fw-semibold" data-yellows="home">{{ $ydec($ya['mu_home']) }}</div></div>
+                            <div class="col-4"><div class="text-muted small">{{ $match->awayTeam->name }}</div><div class="fs-5 fw-semibold" data-yellows="away">{{ $ydec($ya['mu_away']) }}</div></div>
+                            <div class="col-4"><div class="text-muted small">Totale</div><div class="fs-5 fw-semibold" data-yellows="total">{{ $ydec($ya['expected_total']) }}</div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-xl-6" data-testid="yellows-total-over-under">
+                <div class="card h-100">
+                    <div class="card-header py-2 small fw-semibold">Over/Under gialli totali</div>
+                    <table class="table table-sm align-middle mb-0 text-center">
+                        <thead class="table-light"><tr><th class="text-start ps-3">Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
+                        <tbody>
+                        @foreach($ya['total_lines'] as $line => $p)
+                            <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p['over'] * 100) }}{{ $fairSpan($p['over']) }}</td><td class="pe-3">{{ $pct($p['under'] * 100) }}{{ $fairSpan($p['under']) }}</td></tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-12" data-testid="yellows-team-lines">
+                <div class="card">
+                    <div class="card-header py-2 small fw-semibold">Over/Under gialli per squadra</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 text-center">
+                            <thead class="table-light">
+                                <tr><th class="text-start ps-3" rowspan="2">Linea</th><th colspan="2">{{ $match->homeTeam->name }}</th><th colspan="2" class="pe-3">{{ $match->awayTeam->name }}</th></tr>
+                                <tr><th>Over</th><th>Under</th><th>Over</th><th class="pe-3">Under</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach($ya['team_lines']['home'] as $line => $h)
+                                @php $aw = $ya['team_lines']['away'][$line]; @endphp
+                                <tr data-line="{{ $line }}">
+                                    <td class="text-start ps-3">{{ $line }}</td>
+                                    <td data-yellows-side="home" data-yellows-dir="over">{{ $pct($h['over'] * 100) }}{{ $fairSpan($h['over']) }}</td>
+                                    <td data-yellows-side="home" data-yellows-dir="under">{{ $pct($h['under'] * 100) }}{{ $fairSpan($h['under']) }}</td>
+                                    <td data-yellows-side="away" data-yellows-dir="over">{{ $pct($aw['over'] * 100) }}{{ $fairSpan($aw['over']) }}</td>
+                                    <td class="pe-3" data-yellows-side="away" data-yellows-dir="under">{{ $pct($aw['under'] * 100) }}{{ $fairSpan($aw['under']) }}</td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12" data-testid="yellows-history">
+                <div class="card">
+                    <div class="card-header py-2 small fw-semibold">Medie storiche cartellini gialli e falli (ultime 5 e 10 partite)</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 text-center">
+                            <thead class="table-light">
+                                <tr><th class="text-start ps-3">Squadra</th><th>Finestra</th><th>Gialli ricevuti</th><th>Gialli provocati</th><th>Partite con gialli validi</th><th>Falli commessi</th><th>Falli subiti</th><th class="pe-3">Partite con falli</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach(['home' => 'home_team', 'away' => 'away_team'] as $ySide => $yKey)
+                                @php $yt = $yh[$yKey]; $yName = $ySide === 'home' ? $match->homeTeam->name : $match->awayTeam->name; @endphp
+                                <tr data-team="{{ $ySide }}" data-window="5"><td class="text-start ps-3">{{ $yName }}</td><td>Ultime 5</td><td>{{ $ydec($yt['received_5']) }}</td><td>{{ $ydec($yt['provoked_5']) }}</td><td>{{ $yt['matches_5'] }}</td><td>{{ $ydec($yt['fouls_committed_5']) }}</td><td>{{ $ydec($yt['fouls_suffered_5']) }}</td><td class="pe-3">{{ $yt['fouls_matches_5'] ?? 'n.d.' }}</td></tr>
+                                <tr data-team="{{ $ySide }}" data-window="10"><td class="text-start ps-3">{{ $yName }}</td><td>Ultime 10</td><td>{{ $ydec($yt['received_10']) }}</td><td>{{ $ydec($yt['provoked_10']) }}</td><td>{{ $yt['matches_10'] }}</td><td>{{ $ydec($yt['fouls_committed_10']) }}</td><td>{{ $ydec($yt['fouls_suffered_10']) }}</td><td class="pe-3">{{ $yt['fouls_matches_10'] ?? 'n.d.' }}</td></tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <p class="text-muted small mt-2 mb-0" data-testid="yellows-league-mean">Media della competizione in stagione (partite con gialli validi: {{ $yh['league']['matches'] }}): casa {{ $ydec($yh['league']['home_mean']) }}, trasferta {{ $ydec($yh['league']['away_mean']) }}.</p>
+        @if($yLimited)
+            <p class="text-muted small mt-2 mb-0" data-testid="yellows-limited-history">Storico limitato: le medie si basano su meno di 5 partite con gialli validi per almeno una delle due squadre, la stima è meno affidabile.</p>
+        @endif
+        @if($yExcluded > 0)
+            <p class="text-muted small mt-2 mb-0" data-testid="yellows-excluded">Nelle ultime 10 partite delle due squadre {{ $yExcluded }} partite sono escluse perché con dati dei cartellini dubbi o mancanti.</p>
+        @endif
+        <p class="text-muted small mt-2 mb-0" data-testid="yellows-note">Modello sperimentale, solo a scopo informativo: considera i gialli attribuiti ai giocatori (esclusi cartellini allo staff, rossi e punti ammonizione) e le probabilità sono stime statistiche. Le quote eque derivano dalle probabilità del modello e non sono quote bookmaker.</p>
+    @endif
+</div>
+@endif
+
 <div class="mt-5 mb-1 pt-3 border-top"><span class="text-muted small text-uppercase fw-semibold">Quote bookmaker</span></div>
 
 {{-- Mercato 1X2 (Odds V1) — raw market information only. Certified pre-match snapshots,
