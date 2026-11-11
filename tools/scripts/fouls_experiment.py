@@ -18,7 +18,10 @@ Models (home and away fitted separately; train = 2024/25 ONLY, test = 2025/26, 2
 alpha is chosen ONCE per side from {0.01, 0.1, 1.0} on a chronological split INSIDE the train set (first 70% fit, last 30% score), then B is
 refitted on the whole train set. The test set selects nothing.
 
-Usage: py -3 tools/scripts/fouls_experiment.py --matches-tsv M.tsv --competitions-tsv C.tsv --out R.json
+Step 108 (--validate): final check, NO new parameters. Train = 2024/25 + 2025/26, test = 2026/27 evaluated once, alpha FIXED to the Step 107
+choice (home 0.1, away 1.0), same 15 features, same median/standardisation estimated on train. 2026/27 selects/corrects nothing.
+
+Usage: py -3 tools/scripts/fouls_experiment.py --matches-tsv M.tsv --competitions-tsv C.tsv --out R.json [--validate]
 """
 import argparse
 import bisect
@@ -100,9 +103,9 @@ def team_level(rows_idx, tid, mu_a, mu_b, y):
             'obs_mean_lowest_third_by_B': float(ob[top[:t3]].mean()), 'obs_mean_highest_third_by_B': float(ob[top[-t3:]].mean())}
 
 
-def run(rows, comp_names):
+def run(rows, comp_names, train_years=(TRAIN_YEAR,), test_years=(TEST_YEAR,), fixed_alpha=None):
     year = np.array([r['year'] for r in rows])
-    tr, te = year == TRAIN_YEAR, year == TEST_YEAR
+    tr, te = np.isin(year, train_years), np.isin(year, test_years)
     comp = np.array([r['comp'] for r in rows])
     X = np.array([r['x'] for r in rows])
     nan_share = {k: float(np.isnan(X[te][:, i]).mean()) for i, k in enumerate(FEATS) if np.isnan(X[te][:, i]).any()}
@@ -128,10 +131,13 @@ def run(rows, comp_names):
             base[sel] = y[tr & sel].mean() if (tr & sel).any() else y[tr].mean()
         phi_a = ce.fit_nb_dispersion(y[tr], base[tr])
         sc = {}
-        for a in ALPHAS:
-            w, b, phi = ce.fit_nb(Z[inner_fit], y[inner_fit], a)
-            sc[a] = float(-ce.nb_logpmf(y[inner_val], np.exp(Z[inner_val] @ w + b), phi).mean())
-        aB = min(sc, key=sc.get)
+        if fixed_alpha:
+            aB = fixed_alpha[side]
+        else:
+            for a in ALPHAS:
+                w, b, phi = ce.fit_nb(Z[inner_fit], y[inner_fit], a)
+                sc[a] = float(-ce.nb_logpmf(y[inner_val], np.exp(Z[inner_val] @ w + b), phi).mean())
+            aB = min(sc, key=sc.get)
         w, b, phi_b = ce.fit_nb(Z[tr], y[tr], aB)
         mu_b = np.exp(Z @ w + b)
         yt = y[te]
@@ -154,7 +160,9 @@ def run(rows, comp_names):
             res['by_competition'][comp_names.get(int(c), str(c))] = {
                 'n': int(s.sum()), 'obs_mean': float(yt[s].mean()), 'obs_var': float(yt[s].var()), 'logloss_A': float(rA['logloss_each'][s].mean()),
                 'logloss_B': float(rB['logloss_each'][s].mean()), 'delta': float(d[s].mean()), 'delta_ci95': cj.paired_ci(d[s]),
-                'corr_B': ce.corr(rB['mu'][s], yt[s]), 'pred_mean_B': float(rB['mu'][s].mean())}
+                'corr_B': ce.corr(rB['mu'][s], yt[s]), 'corr_A': ce.corr(rA['mu'][s], yt[s]), 'pred_mean_A': float(rA['mu'][s].mean()),
+                'pred_mean_B': float(rB['mu'][s].mean()), 'pred_mean_sd_B': float(rB['mu'][s].std()),
+                'share_n10_incomplete': float((np.minimum(n10['h'], n10['a'])[s] < 10).mean())}
         out['sides'][side] = res
     return out
 
@@ -164,14 +172,26 @@ def main():
     ap.add_argument('--matches-tsv', required=True)
     ap.add_argument('--competitions-tsv', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--validate', action='store_true')
     a = ap.parse_args()
     t0 = time.perf_counter()
     with open(a.competitions_tsv, newline='', encoding='utf-8-sig') as f:
         comps = {int(r['id']): r['slug'] for r in csv.DictReader(f, delimiter='\t')}
     core_ids = {i for i, s in comps.items() if s in ce.CORE_SLUGS}
-    matches = [m for m in load(a.matches_tsv) if m['year'] <= TEST_YEAR]   # 2026/27 is never used
-    rows = build_dataset(matches, core_ids, years=(TRAIN_YEAR, TEST_YEAR))
-    res = run(rows, comps)
+    if a.validate:
+        matches = load(a.matches_tsv)
+        rows = build_dataset(matches, core_ids, years=(2024, 2025, 2026))
+        res = run(rows, comps, (2024, 2025), (2026,), {'home': 0.1, 'away': 1.0})
+        cov = defaultdict(lambda: [0, 0])
+        for m in matches:
+            if m['year'] == 2026 and comps[m['comp']] in ce.CORE_SLUGS:
+                cov[comps[m['comp']]][0] += 1
+                cov[comps[m['comp']]][1] += all(v is not None for v in m['fl'])
+        res['coverage_2026_core'] = {k: {'finished': v[0], 'valid_fouls': v[1], 'pct': round(100 * v[1] / v[0], 1)} for k, v in cov.items()}
+    else:
+        matches = [m for m in load(a.matches_tsv) if m['year'] <= TEST_YEAR]   # 2026/27 is never used
+        rows = build_dataset(matches, core_ids, years=(TRAIN_YEAR, TEST_YEAR))
+        res = run(rows, comps)
     res['seconds'] = round(time.perf_counter() - t0, 1)
     with open(a.out, 'w', encoding='utf-8') as f:
         json.dump(res, f, indent=1)
