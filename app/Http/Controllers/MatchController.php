@@ -647,6 +647,12 @@ class MatchController extends Controller
         // league_mean_elo (required by E10).  Loaded once, shared by both teams.
         $leagueTeamIds = $match->season->teams()->pluck('teams.id');
 
+        // One Elo replay for both teams (instead of one per team); each team then receives
+        // exactly the slice its own replay would have produced.
+        $sharedElo = TeamOpponentQualityCalculator::sharedEloContext(
+            $homeLast10, $homeLast5Home, $awayLast10, $awayLast5Away, $leagueTeamIds
+        );
+
         $homeOpponentQuality = TeamOpponentQualityCalculator::calculate(
             (int) $match->home_team_id,
             $homeLast5,
@@ -654,7 +660,8 @@ class MatchController extends Controller
             $homeLast5Home,
             $transfermarktDsId,
             $match->season,
-            $leagueTeamIds
+            $leagueTeamIds,
+            TeamOpponentQualityCalculator::eloContextForTeam($sharedElo, $homeLast10, $homeLast5Home)
         );
         $awayOpponentQuality = TeamOpponentQualityCalculator::calculate(
             (int) $match->away_team_id,
@@ -663,7 +670,8 @@ class MatchController extends Controller
             $awayLast5Away,
             $transfermarktDsId,
             $match->season,
-            $leagueTeamIds
+            $leagueTeamIds,
+            TeamOpponentQualityCalculator::eloContextForTeam($sharedElo, $awayLast10, $awayLast5Away)
         );
 
         // E11 — League Context: all finished competition matches before target kickoff.

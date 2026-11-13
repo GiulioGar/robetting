@@ -134,6 +134,45 @@ class TeamOpponentQualityCalculator
         return $result;
     }
 
+    /**
+     * One Elo replay (with league mean) covering the windows of two teams.
+     * Entries are per-match and independent of which other matches are requested,
+     * so each team can then take its own slice via eloContextForTeam().
+     *
+     * @return array<int, array{home_elo: float, away_elo: float, league_mean_elo: float}>
+     */
+    public static function sharedEloContext(
+        Collection $last10A,
+        Collection $venueA,
+        Collection $last10B,
+        Collection $venueB,
+        Collection $leagueTeamIds
+    ): array {
+        $all = $last10A->merge($venueA)->merge($last10B)->merge($venueB)->unique('id');
+
+        return $all->isNotEmpty()
+            ? TeamEloCalculator::calculateRatingsBeforeMatchesWithLeagueMean($all, $leagueTeamIds)
+            : [];
+    }
+
+    /**
+     * The slice of a shared Elo context that calculate() would have produced on its own
+     * for this team: exactly the entries of last10 ∪ venue, in the same order. Keeping the
+     * slice exact matters because E10/E12 treat a missing entry differently from a present one.
+     *
+     * @param  array<int, array>  $shared
+     * @return array<int, array>
+     */
+    public static function eloContextForTeam(array $shared, Collection $last10, Collection $venue): array
+    {
+        $slice = [];
+        foreach ($last10->merge($venue)->unique('id') as $m) {
+            $slice[$m->id] = $shared[$m->id];
+        }
+
+        return $slice;
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // Private
     // ─────────────────────────────────────────────────────────────────────────

@@ -14,6 +14,7 @@ use App\Services\Analytics\TeamOpponentQualityCalculator;
 use App\Services\Analytics\TeamStructuralRatingCalculator;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Tests\TestCase;
 
 /**
@@ -975,6 +976,85 @@ class TeamOpponentQualityCalculatorTest extends TestCase
             $result1['last5']['matches_considered'],
             $result2['last5']['matches_considered']
         );
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // [V] Shared two-team Elo replay (Match page) == two independent replays
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Builds two teams whose windows overlap partially: the match between them is in the
+     * away team's last10 but not in the home team's (home window is capped to a small slice),
+     * which is exactly the case where a naive "superset" context would alter E10/E12 inputs.
+     *
+     * @return array{0: Team, 1: Collection, 2: Collection, 3: Collection, 4: Collection, 5: Collection}
+     */
+    private function twoTeamWindows(): array
+    {
+        [$away, $o1, $o2, $o3] = $this->makeOpponents(4);
+        $base = Carbon::parse(self::TARGET);
+
+        $hOld   = $this->makeMatch($base->copy()->subDays(40), $this->team, $o1, 3, 0);
+        $hMid   = $this->makeMatch($base->copy()->subDays(30), $o2, $this->team, 1, 1);
+        $h2h    = $this->makeMatch($base->copy()->subDays(20), $this->team, $away, 0, 2); // both teams
+        $aOnly1 = $this->makeMatch($base->copy()->subDays(15), $away, $o3, 2, 1);
+        $hNew   = $this->makeMatch($base->copy()->subDays(5),  $this->team, $o3, 1, 0);
+
+        $homeLast10 = collect([$hOld, $hMid, $h2h, $hNew]);
+        $homeVenue  = collect([$hOld, $h2h, $hNew]);          // home-only
+        $awayLast10 = collect([$h2h, $aOnly1]);
+        $awayVenue  = collect([$aOnly1]);
+        $league     = collect([$this->team->id, $away->id, $o1->id, $o2->id, $o3->id]);
+
+        return [$away, $homeLast10, $homeVenue, $awayLast10, $awayVenue, $league];
+    }
+
+    public function test_shared_elo_replay_gives_each_team_exactly_its_own_independent_context(): void
+    {
+        [$away, $hL10, $hVenue, $aL10, $aVenue, $league] = $this->twoTeamWindows();
+
+        $homeAlone = TeamOpponentQualityCalculator::calculate(
+            $this->team->id, $hL10->slice(-5)->values(), $hL10, $hVenue, $this->ds->id, $this->season, $league
+        );
+        $awayAlone = TeamOpponentQualityCalculator::calculate(
+            $away->id, $aL10->slice(-5)->values(), $aL10, $aVenue, $this->ds->id, $this->season, $league
+        );
+
+        $shared = TeamOpponentQualityCalculator::sharedEloContext($hL10, $hVenue, $aL10, $aVenue, $league);
+        $homeShared = TeamOpponentQualityCalculator::calculate(
+            $this->team->id, $hL10->slice(-5)->values(), $hL10, $hVenue, $this->ds->id, $this->season, $league,
+            TeamOpponentQualityCalculator::eloContextForTeam($shared, $hL10, $hVenue)
+        );
+        $awayShared = TeamOpponentQualityCalculator::calculate(
+            $away->id, $aL10->slice(-5)->values(), $aL10, $aVenue, $this->ds->id, $this->season, $league,
+            TeamOpponentQualityCalculator::eloContextForTeam($shared, $aL10, $aVenue)
+        );
+
+        // Strict equality: windows AND the exposed _elo_context (same keys, same order, same floats).
+        $this->assertSame($homeAlone, $homeShared);
+        $this->assertSame($awayAlone, $awayShared);
+    }
+
+    public function test_elo_context_for_team_excludes_matches_of_the_other_team_only(): void
+    {
+        [$away, $hL10, $hVenue, $aL10, $aVenue, $league] = $this->twoTeamWindows();
+        $shared = TeamOpponentQualityCalculator::sharedEloContext($hL10, $hVenue, $aL10, $aVenue, $league);
+
+        $awaySlice = TeamOpponentQualityCalculator::eloContextForTeam($shared, $aL10, $aVenue);
+
+        // Away team's own matches only; the home team's matches it did not play are absent.
+        $this->assertSame($aL10->pluck('id')->all(), array_keys($awaySlice));
+        $this->assertGreaterThan(count($awaySlice), count($shared));
+    }
+
+    public function test_shared_elo_replay_empty_windows_give_empty_context(): void
+    {
+        $league = collect([$this->team->id]);
+
+        $shared = TeamOpponentQualityCalculator::sharedEloContext(collect(), collect(), collect(), collect(), $league);
+
+        $this->assertSame([], $shared);
+        $this->assertSame([], TeamOpponentQualityCalculator::eloContextForTeam($shared, collect(), collect()));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
