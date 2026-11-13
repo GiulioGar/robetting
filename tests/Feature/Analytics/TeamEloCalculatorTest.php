@@ -625,6 +625,54 @@ class TeamEloCalculatorTest extends TestCase
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // [V2] Batch replay (raw rows) == per-match replay (Eloquent), exactly
+    //
+    // Mixed gaps (seconds apart, same-day, same kickoff with id tie-break, a
+    // team entering mid-way, a draw) so a kickoff_at parsing slip or an ordering
+    // difference between the two load paths would change a rating.
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public function test_batch_replay_is_bit_identical_to_per_match_replay(): void
+    {
+        $teamC = Team::create(['name' => 'TeamC', 'type' => 'club', 'is_active' => true]);
+        $t     = Carbon::parse(self::TARGET);
+
+        $chain = [
+            $this->makeMatch($t->copy()->subDays(30)->setTime(18, 0, 0),  $this->teamA, $this->teamB, 3, 0),
+            $this->makeMatch($t->copy()->subDays(20)->setTime(20, 45, 0), $this->teamB, $teamC,       1, 1),
+            // two matches with the SAME kickoff: ordered by id, both applied before the next capture
+            $this->makeMatch($t->copy()->subDays(10)->setTime(15, 0, 0),  $this->teamA, $teamC,       0, 2),
+            $this->makeMatch($t->copy()->subDays(10)->setTime(15, 0, 0),  $teamC,       $this->teamB, 2, 2),
+            // seconds apart, same day
+            $this->makeMatch($t->copy()->subDays(3)->setTime(12, 0, 5),   $this->teamB, $this->teamA, 1, 0),
+            $this->makeMatch($t->copy()->subDays(3)->setTime(12, 0, 6),   $this->teamA, $teamC,       4, 1),
+            $this->makeMatch($t->copy()->subDays(1)->setTime(23, 59, 59), $teamC,       $this->teamB, 0, 1),
+        ];
+        $league = collect([$this->teamA->id, $this->teamB->id, $teamC->id]);
+
+        $batch    = TeamEloCalculator::calculateRatingsBeforeMatches(collect($chain));
+        $batchLge = TeamEloCalculator::calculateRatingsBeforeMatchesWithLeagueMean(collect($chain), $league);
+
+        foreach ($chain as $m) {
+            $ratings = TeamEloCalculator::calculateRatingsBefore($m->kickoff_at);
+
+            $home = $ratings[$m->home_team_id] ?? TeamEloCalculator::INITIAL_ELO;
+            $away = $ratings[$m->away_team_id] ?? TeamEloCalculator::INITIAL_ELO;
+
+            $this->assertSame($home, $batch[$m->id]['home_elo'],    "home_elo, match {$m->id}");
+            $this->assertSame($away, $batch[$m->id]['away_elo'],    "away_elo, match {$m->id}");
+            $this->assertSame($home, $batchLge[$m->id]['home_elo'], "home_elo (league), match {$m->id}");
+            $this->assertSame($away, $batchLge[$m->id]['away_elo'], "away_elo (league), match {$m->id}");
+
+            $mean = array_sum(array_map(
+                fn ($id) => $ratings[$id] ?? TeamEloCalculator::INITIAL_ELO,
+                $league->all()
+            )) / $league->count();
+            $this->assertEqualsWithDelta($mean, $batchLge[$m->id]['league_mean_elo'], 1e-9, "league_mean_elo, match {$m->id}");
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // [W] calculateRatingsBeforeMatches: single DB query for the batch
     // ─────────────────────────────────────────────────────────────────────────
 

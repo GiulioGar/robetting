@@ -6,6 +6,7 @@ use App\Models\FootballMatch;
 use App\Services\DataSources\ApiFootball\MatchDataScope;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Dynamic Elo rating system for football teams.
@@ -294,7 +295,13 @@ class TeamEloCalculator
         // which enforces the same strict-< semantics as calculateRatingsBefore.
         $resultsOnly = $allowedCompetitionIds === null ? MatchDataScope::resultsOnlyCompetitionSlugs() : [];   // see calculateRatingsBefore()
 
-        $history = FootballMatch::whereIn('status', self::DEFINITIVE_STATUSES)
+        // Raw rows (query builder, no Eloquent): the replay only reads 5 scalar columns of
+        // thousands of rows, and hydrating them as models with Carbon casts dominated its cost.
+        // Same table, filters and ordering as the model query (FootballMatch has no global scopes
+        // or soft deletes); kickoff_at is a UTC/app-timezone datetime string, parsed with the same
+        // default timezone the 'datetime' cast uses.
+        $history = DB::table((new FootballMatch)->getTable())
+            ->whereIn('status', self::DEFINITIVE_STATUSES)
             ->whereNotNull('home_score_ft')
             ->whereNotNull('away_score_ft')
             ->where('kickoff_at', '<=', $maxKickoff)
@@ -309,7 +316,7 @@ class TeamEloCalculator
         $capturedIdx = 0;  // pointer into $targetTs (ascending)
 
         foreach ($history as $hm) {
-            $hmTs = $hm->kickoff_at->getTimestamp();
+            $hmTs = strtotime($hm->kickoff_at);
 
             // Capture the current rating state for every target cutoff whose
             // timestamp ≤ this match's kickoff.  Because we capture BEFORE
