@@ -216,7 +216,14 @@ class MatchController extends Controller
             // empty before kickoff), so this stays outside the mode branch
             // in spirit but is computed together with the rest below since
             // it needs $homePrevious/$awayPrevious either way.
-            $data = array_merge($data, $this->buildPreMatchData($match, $publicPredictionService, $showPredictionDiagnostics));
+            // Reuse identical match_player_statistics reads (calculators + prediction) within this request only.
+            $playerStatsCache = app(\App\Services\Analytics\PlayerStatsRequestCache::class);
+            $playerStatsCache->enable();
+            try {
+                $data = array_merge($data, $this->buildPreMatchData($match, $publicPredictionService, $showPredictionDiagnostics));
+            } finally {
+                $playerStatsCache->flush();
+            }
         } else {
             // 'finished' / 'other' — Step 1B.2: NOT merely hidden in the
             // view, genuinely never computed. No previousMatches()/

@@ -102,9 +102,7 @@ class PlayerRecentLoadCalculator
         // Query 2: all player-stat rows for those matches, this team only.
         // No N+1: single IN query, not one-per-player.
         // ─────────────────────────────────────────────────────────────────────
-        $allStats = MatchPlayerStatistic::whereIn('match_id', $prevMatches->pluck('id'))
-            ->where('team_id', $teamId)
-            ->get(['player_id', 'match_id', 'games_minutes', 'games_substitute']);
+        $allStats = app(PlayerStatsRequestCache::class)->minutesRows($teamId, $prevMatches->pluck('id'));
 
         if ($allStats->isEmpty()) {
             return [];

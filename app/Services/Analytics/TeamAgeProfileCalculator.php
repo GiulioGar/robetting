@@ -110,9 +110,7 @@ class TeamAgeProfileCalculator
         $kickoffByMatchId = $prevMatches->pluck('kickoff_at', 'id');
 
         // ── Q2: all player-stat rows for those matches, this team only ─────────
-        $allStats = MatchPlayerStatistic::whereIn('match_id', $prevMatches->pluck('id'))
-            ->where('team_id', $teamId)
-            ->get(['player_id', 'match_id', 'games_minutes', 'games_substitute']);
+        $allStats = app(PlayerStatsRequestCache::class)->minutesRows($teamId, $prevMatches->pluck('id'));
 
         if ($allStats->isEmpty()) {
             return self::emptyResult();

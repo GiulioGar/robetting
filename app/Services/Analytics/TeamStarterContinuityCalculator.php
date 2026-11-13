@@ -94,10 +94,7 @@ class TeamStarterContinuityCalculator
         // ── Q2: starter rows only, this team only, for those match_ids ─────────
         // Filtered at DB level (games_substitute = 0) — avoids pulling sub rows
         // that would be discarded anyway.
-        $allStarters = MatchPlayerStatistic::whereIn('match_id', $prevMatches->pluck('id'))
-            ->where('team_id', $teamId)
-            ->where('games_substitute', false)
-            ->get(['player_id', 'match_id']);
+        $allStarters = app(PlayerStatsRequestCache::class)->starterRows($teamId, $prevMatches->pluck('id'));
 
         if ($allStarters->isEmpty()) {
             return self::emptyResult();
