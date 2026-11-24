@@ -14,7 +14,10 @@ class TestNavigationTest extends TestCase
 
     public function test_home_shows_competition_and_quick_match_links_from_named_routes(): void
     {
-        $response = $this->get(route('home', absolute: false));
+        // Developer shortcuts are hidden from the public navigation (Step 139): opt-in with ?nav_test=1.
+        $this->get(route('home', absolute: false))->assertOk()->assertDontSee('Test rapidi');
+
+        $response = $this->get(route('home', absolute: false) . '?nav_test=1');
 
         $response->assertOk();
         foreach (['serie-a', 'premier-league', 'la-liga', 'bundesliga', 'ligue-1',

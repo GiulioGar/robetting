@@ -94,7 +94,7 @@
     .rb-hero__status--live { background: #c0392b; }
     .rb-hero__grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr); align-items: center; gap: 1rem; padding-top: .75rem; }
     .rb-hero__side { text-align: center; }
-    .rb-logo { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 5rem; height: 5rem; border-radius: 50%; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); overflow: hidden; font-weight: 700; font-size: 1.15rem; letter-spacing: .02em; }
+    .rb-logo { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 5.75rem; height: 5.75rem; border-radius: 50%; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); overflow: hidden; font-weight: 700; font-size: 1.15rem; letter-spacing: .02em; }
     .rb-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: .35rem; background: #fff; }
     .rb-pills { display: inline-flex; gap: .25rem; margin-top: .6rem; }
     .rb-pill { width: 1.45rem; height: 1.45rem; border-radius: .3rem; display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 700; color: #fff; background: #6c7a73; }
@@ -102,7 +102,7 @@
     .rb-hero__cap { font-size: .75rem; color: #b9cfc4; margin-top: .25rem; }
     .rb-hero__form { font-size: .75rem; color: #b9cfc4; margin-top: .1rem; }
     .rb-hero__center { text-align: center; }
-    .rb-hero__title { font-size: 1.9rem; font-weight: 700; margin: .45rem 0 .1rem; line-height: 1.15; overflow-wrap: anywhere; }
+    .rb-hero__title { font-size: 2.2rem; font-weight: 700; margin: .45rem 0 .1rem; line-height: 1.15; overflow-wrap: anywhere; }
     .rb-hero__title .vs { font-size: 1.1rem; font-weight: 500; opacity: .75; margin: 0 .35rem; }
     .rb-hero__score-main { font-size: 2.3rem; font-weight: 700; line-height: 1.1; white-space: nowrap; }
     .rb-hero__score-sub { font-size: .8125rem; color: #b9cfc4; }
@@ -131,6 +131,27 @@
     .rb-strip { border: 1px solid var(--rb-line); border-radius: .6rem; background: #fafcfb; }
     .rb-strip__cell + .rb-strip__cell { border-left: 1px solid var(--rb-line); }
     .rb-strip .rb-pills { margin-top: 0; } .rb-strip .rb-pill { width: 1.2rem; height: 1.2rem; font-size: .62rem; }
+    /* Statistical families (CORNER / SoT / FALLI / GIALLI): expected values, balanced lines, collapsible detail */
+    .rb-exp { background: var(--rb-soft); border: 1px solid var(--rb-line); border-radius: .6rem; padding: .55rem .3rem; height: 100%; }
+    .rb-exp--total { background: #e3f1e9; border-color: #bfdccb; }
+    .rb-exp__n { overflow-wrap: anywhere; line-height: 1.15; min-height: 2.2em; display: flex; align-items: center; justify-content: center; }
+    .rb-exp__v { font-size: 1.9rem; font-weight: 700; line-height: 1.15; color: var(--rb-green); }
+    .rb-hl__row { display: grid; grid-template-columns: 3rem 1fr auto; align-items: center; gap: .6rem; margin-bottom: .45rem; }
+    .rb-hl__line { font-weight: 600; text-align: center; background: var(--rb-soft); border-radius: .4rem; padding: .15rem 0; }
+    .rb-hl__bar { display: flex; height: 1.7rem; border-radius: .4rem; overflow: hidden; font-size: .78rem; font-weight: 600; line-height: 1.7rem; }
+    .rb-hl__bar .o { background: #bfe3cd; color: #0f5132; padding-left: .5rem; white-space: nowrap; overflow: hidden; }
+    .rb-hl__bar .u { flex: 1 1 0; background: #f6d4d1; color: #8a2b24; text-align: right; padding-right: .5rem; white-space: nowrap; overflow: hidden; }
+    .rb-more > summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--rb-green); padding: .45rem .75rem; border: 1px solid var(--rb-line); border-radius: .5rem; background: #fafcfb; list-style: none; }
+    .rb-more > summary::before { content: '▸'; display: inline-block; margin-right: .5rem; transition: transform .15s; }
+    .rb-more[open] > summary::before { transform: rotate(90deg); }
+    .rb-more > summary::-webkit-details-marker { display: none; }
+    .rb-match .card { overflow-x: auto; }
+    .rb-match .card table { font-size: .875rem; }
+    @media (max-width: 575.98px) {
+        .rb-exp__v { font-size: 1.5rem; }
+        .rb-hl__row { grid-template-columns: 2.4rem 1fr; } .rb-hl__q { grid-column: 1 / -1; text-align: right; margin-top: -.2rem; }
+        .rb-hl__bar { font-size: .72rem; }
+    }
     .rb-mini { display: inline-flex; width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 1px solid var(--rb-line); background: var(--rb-soft); align-items: center; justify-content: center; font-size: .6rem; font-weight: 700; color: var(--rb-green); overflow: hidden; position: relative; vertical-align: middle; }
     .rb-mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 2px; background: #fff; }
     .rb-bar { height: .55rem; border-radius: 999px; background: #e3ebe7; overflow: hidden; }
@@ -419,11 +440,11 @@
     @endphp
     <div class="rb-strip row g-0 text-center mb-3" data-testid="summary-goal-ou">
         @if($sumBtts !== null)
-        <div class="col-12 col-md rb-strip__cell p-2">
+        <div class="col-12 col-md rb-strip__cell p-2" data-testid="goal-btts">
             <div class="small fw-semibold mb-1">Entrambe segnano (BTTS)</div>
             <div class="row g-2">
-                <div class="col-6" data-summary="goal"><div class="rb-yes py-1"><div class="small">Goal</div><div class="fs-5 fw-bold">{{ $pct($sumBtts['yes'] * 100) }}</div>{{ $fairSpan($sumBtts['yes']) }}</div></div>
-                <div class="col-6" data-summary="nogoal"><div class="rb-no py-1"><div class="small">NoGoal</div><div class="fs-5 fw-bold">{{ $pct($sumBtts['no'] * 100) }}</div>{{ $fairSpan($sumBtts['no']) }}</div></div>
+                <div class="col-6" data-summary="goal"><div class="rb-yes py-1"><div class="small">Goal</div><div class="fs-5 fw-bold" data-btts="yes">{{ $pct($sumBtts['yes'] * 100) }}</div>{{ $fairSpan($sumBtts['yes']) }}</div></div>
+                <div class="col-6" data-summary="nogoal"><div class="rb-no py-1"><div class="small">NoGoal</div><div class="fs-5 fw-bold" data-btts="no">{{ $pct($sumBtts['no'] * 100) }}</div>{{ $fairSpan($sumBtts['no']) }}</div></div>
             </div>
         </div>
         @endif
@@ -470,17 +491,6 @@
         </div>
         <div class="col-12 col-xl-6">
             <div class="row g-3">
-                <div class="col-12" data-testid="goal-btts">
-                    <div class="card">
-                        <div class="card-header py-2 small fw-semibold">Entrambe segnano (BTTS)</div>
-                        <div class="card-body p-2">
-                            <div class="row text-center g-2">
-                                <div class="col-6"><div class="text-muted small">Sì</div><div class="fs-5 fw-semibold" data-btts="yes">{{ $pct($gm['btts']['yes'] * 100) }}</div>{{ $fairSpan($gm['btts']['yes']) }}</div>
-                                <div class="col-6"><div class="text-muted small">No</div><div class="fs-5 fw-semibold" data-btts="no">{{ $pct($gm['btts']['no'] * 100) }}</div>{{ $fairSpan($gm['btts']['no']) }}</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
                 <div class="col-12" data-testid="goal-multigol">
                     <div class="card">
                         <div class="card-header py-2 small fw-semibold">Multigol</div>
@@ -535,25 +545,16 @@
     $dec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
 @endphp
 <div class="mt-4" data-testid="corner-analysis">
-    <h2 class="fs-5 fw-semibold mb-3">Analisi corner <span class="badge text-bg-secondary fw-normal align-middle">Sperimentale</span></h2>
+    <h2 class="fs-5 fw-semibold mb-1">Analisi corner <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
     @if(empty($ca['available']))
         <p class="text-muted small mb-0" data-testid="corner-unavailable">Dati insufficienti per l'analisi dei corner di questa partita.</p>
     @else
         @php $f = $ca['features']; @endphp
-        <div class="row g-3">
-            <div class="col-12 col-xl-6" data-testid="corner-expected">
-                <div class="card h-100">
-                    <div class="card-header py-2 small fw-semibold">Corner attesi</div>
-                    <div class="card-body p-2">
-                        <div class="row text-center g-2">
-                            <div class="col-4"><div class="text-muted small">{{ $match->homeTeam->name }}</div><div class="fs-5 fw-semibold" data-corner="home">{{ $dec($ca['mu_home']) }}</div></div>
-                            <div class="col-4"><div class="text-muted small">{{ $match->awayTeam->name }}</div><div class="fs-5 fw-semibold" data-corner="away">{{ $dec($ca['mu_away']) }}</div></div>
-                            <div class="col-4"><div class="text-muted small">Totale</div><div class="fs-5 fw-semibold" data-corner="total">{{ $dec($ca['expected_total']) }}</div></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-12 col-xl-6" data-testid="corner-over-under">
+        @include('matches.partials.market-summary', ['k' => 'corner', 'label' => 'corner attesi', 'muHome' => $ca['mu_home'], 'muAway' => $ca['mu_away'], 'muTotal' => $ca['expected_total'], 'dec' => $dec,
+            'rows' => collect($ca['over'])->map(fn ($p, $line) => ['over' => $p, 'under' => $ca['under'][$line]])->all()])
+        <details class="rb-more mt-3" data-testid="corner-more"><summary>Tutte le linee e medie storiche</summary>
+        <div class="row g-3 mt-1">
+            <div class="col-12" data-testid="corner-over-under">
                 <div class="card h-100">
                     <div class="card-header py-2 small fw-semibold">Over/Under corner totali</div>
                     <table class="table table-sm align-middle mb-0 text-center">
@@ -605,6 +606,7 @@
                 </div>
             </div>
         </div>
+        </details>
         <p class="text-muted small mt-2 mb-0">Modello sperimentale: stima statistica basata sullo storico dei corner, solo a scopo informativo.</p>
     @endif
 </div>
@@ -618,25 +620,15 @@
     $sdec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
 @endphp
 <div class="mt-4" data-testid="sot-analysis">
-    <h2 class="fs-5 fw-semibold mb-3">Analisi tiri in porta <span class="badge text-bg-secondary fw-normal align-middle">Sperimentale</span></h2>
+    <h2 class="fs-5 fw-semibold mb-1">Analisi tiri in porta <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
     @if(empty($sa['available']))
         <p class="text-muted small mb-0" data-testid="sot-unavailable">Dati insufficienti per l'analisi dei tiri in porta di questa partita.</p>
     @else
         @php $sf = $sa['features']; $sLimited = min((int) ($sf['h_n10'] ?? 0), (int) ($sf['a_n10'] ?? 0)) < 5; @endphp
-        <div class="row g-3">
-            <div class="col-12 col-xl-6" data-testid="sot-expected">
-                <div class="card h-100">
-                    <div class="card-header py-2 small fw-semibold">Tiri in porta attesi</div>
-                    <div class="card-body p-2">
-                        <div class="row text-center g-2">
-                            <div class="col-4"><div class="text-muted small">{{ $match->homeTeam->name }}</div><div class="fs-5 fw-semibold" data-sot="home">{{ $sdec($sa['mu_home']) }}</div></div>
-                            <div class="col-4"><div class="text-muted small">{{ $match->awayTeam->name }}</div><div class="fs-5 fw-semibold" data-sot="away">{{ $sdec($sa['mu_away']) }}</div></div>
-                            <div class="col-4"><div class="text-muted small">Totale</div><div class="fs-5 fw-semibold" data-sot="total">{{ $sdec($sa['expected_total']) }}</div></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-12 col-xl-6" data-testid="sot-total-over-under">
+        @include('matches.partials.market-summary', ['k' => 'sot', 'label' => 'tiri in porta attesi', 'muHome' => $sa['mu_home'], 'muAway' => $sa['mu_away'], 'muTotal' => $sa['expected_total'], 'dec' => $sdec, 'rows' => $sa['total_lines']])
+        <details class="rb-more mt-3" data-testid="sot-more"><summary>Tutte le linee e medie storiche</summary>
+        <div class="row g-3 mt-1">
+            <div class="col-12" data-testid="sot-total-over-under">
                 <div class="card h-100">
                     <div class="card-header py-2 small fw-semibold">Over/Under tiri in porta totali</div>
                     <table class="table table-sm align-middle mb-0 text-center">
@@ -689,6 +681,7 @@
                 </div>
             </div>
         </div>
+        </details>
         @if($sLimited)
             <p class="text-muted small mt-2 mb-0" data-testid="sot-limited-history">Storico limitato: le medie si basano su meno di 5 partite con dati per almeno una delle due squadre, la stima è meno affidabile.</p>
         @endif
@@ -705,25 +698,15 @@
     $fdec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
 @endphp
 <div class="mt-4" data-testid="fouls-analysis">
-    <h2 class="fs-5 fw-semibold mb-3">Analisi falli <span class="badge text-bg-secondary fw-normal align-middle">Sperimentale</span></h2>
+    <h2 class="fs-5 fw-semibold mb-1">Analisi falli <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
     @if(empty($fa['available']))
         <p class="text-muted small mb-0" data-testid="fouls-unavailable">Dati insufficienti per l'analisi dei falli di questa partita.</p>
     @else
         @php $fh = $fa['history']; $fLimited = min((int) $fh['home_team']['matches_10'], (int) $fh['away_team']['matches_10']) < 5; @endphp
-        <div class="row g-3">
-            <div class="col-12 col-xl-6" data-testid="fouls-expected">
-                <div class="card h-100">
-                    <div class="card-header py-2 small fw-semibold">Falli attesi</div>
-                    <div class="card-body p-2">
-                        <div class="row text-center g-2">
-                            <div class="col-4"><div class="text-muted small">{{ $match->homeTeam->name }}</div><div class="fs-5 fw-semibold" data-fouls="home">{{ $fdec($fa['mu_home']) }}</div></div>
-                            <div class="col-4"><div class="text-muted small">{{ $match->awayTeam->name }}</div><div class="fs-5 fw-semibold" data-fouls="away">{{ $fdec($fa['mu_away']) }}</div></div>
-                            <div class="col-4"><div class="text-muted small">Totale</div><div class="fs-5 fw-semibold" data-fouls="total">{{ $fdec($fa['expected_total']) }}</div></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-12 col-xl-6" data-testid="fouls-total-over-under">
+        @include('matches.partials.market-summary', ['k' => 'fouls', 'label' => 'falli attesi', 'muHome' => $fa['mu_home'], 'muAway' => $fa['mu_away'], 'muTotal' => $fa['expected_total'], 'dec' => $fdec, 'rows' => $fa['total_lines']])
+        <details class="rb-more mt-3" data-testid="fouls-more"><summary>Tutte le linee e medie storiche</summary>
+        <div class="row g-3 mt-1">
+            <div class="col-12" data-testid="fouls-total-over-under">
                 <div class="card h-100">
                     <div class="card-header py-2 small fw-semibold">Over/Under falli totali</div>
                     <table class="table table-sm align-middle mb-0 text-center">
@@ -781,6 +764,7 @@
                 </div>
             </div>
         </div>
+        </details>
         <p class="text-muted small mt-2 mb-0" data-testid="fouls-league-mean">Media della competizione in stagione (partite con dati: {{ $fh['league']['matches'] }}): casa {{ $fdec($fh['league']['home_mean']) }}, trasferta {{ $fdec($fh['league']['away_mean']) }}.</p>
         @if($fLimited)
             <p class="text-muted small mt-2 mb-0" data-testid="fouls-limited-history">Storico limitato: le medie si basano su meno di 5 partite con dati per almeno una delle due squadre, la stima è meno affidabile.</p>
@@ -799,7 +783,8 @@
     $ydec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
 @endphp
 <div class="mt-4" data-testid="yellows-analysis">
-    <h2 class="fs-5 fw-semibold mb-3">Analisi cartellini gialli <span class="badge text-bg-secondary fw-normal align-middle">Sperimentale</span></h2>
+    <h2 class="fs-5 fw-semibold mb-1">Analisi cartellini gialli <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
+    <p class="small text-muted mb-2" data-testid="yellows-scope">Ammonizioni (cartellini gialli) ai giocatori: non sono inclusi cartellini allo staff, cartellini rossi e punti ammonizione.</p>
     @if(empty($ya['available']))
         <p class="text-muted small mb-0" data-testid="yellows-unavailable">Dati insufficienti per l'analisi dei cartellini gialli di questa partita.</p>
     @else
@@ -809,20 +794,10 @@
             $yExcluded = (int) ($yh['home_team']['excluded_10']['disputed'] ?? 0) + (int) ($yh['home_team']['excluded_10']['missing'] ?? 0)
                 + (int) ($yh['away_team']['excluded_10']['disputed'] ?? 0) + (int) ($yh['away_team']['excluded_10']['missing'] ?? 0);
         @endphp
-        <div class="row g-3">
-            <div class="col-12 col-xl-6" data-testid="yellows-expected">
-                <div class="card h-100">
-                    <div class="card-header py-2 small fw-semibold">Gialli attesi</div>
-                    <div class="card-body p-2">
-                        <div class="row text-center g-2">
-                            <div class="col-4"><div class="text-muted small">{{ $match->homeTeam->name }}</div><div class="fs-5 fw-semibold" data-yellows="home">{{ $ydec($ya['mu_home']) }}</div></div>
-                            <div class="col-4"><div class="text-muted small">{{ $match->awayTeam->name }}</div><div class="fs-5 fw-semibold" data-yellows="away">{{ $ydec($ya['mu_away']) }}</div></div>
-                            <div class="col-4"><div class="text-muted small">Totale</div><div class="fs-5 fw-semibold" data-yellows="total">{{ $ydec($ya['expected_total']) }}</div></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-12 col-xl-6" data-testid="yellows-total-over-under">
+        @include('matches.partials.market-summary', ['k' => 'yellows', 'label' => 'gialli attesi', 'muHome' => $ya['mu_home'], 'muAway' => $ya['mu_away'], 'muTotal' => $ya['expected_total'], 'dec' => $ydec, 'rows' => $ya['total_lines']])
+        <details class="rb-more mt-3" data-testid="yellows-more"><summary>Tutte le linee e medie storiche</summary>
+        <div class="row g-3 mt-1">
+            <div class="col-12" data-testid="yellows-total-over-under">
                 <div class="card h-100">
                     <div class="card-header py-2 small fw-semibold">Over/Under gialli totali</div>
                     <table class="table table-sm align-middle mb-0 text-center">
@@ -880,6 +855,7 @@
                 </div>
             </div>
         </div>
+        </details>
         <p class="text-muted small mt-2 mb-0" data-testid="yellows-league-mean">Media della competizione in stagione (partite con gialli validi: {{ $yh['league']['matches'] }}): casa {{ $ydec($yh['league']['home_mean']) }}, trasferta {{ $ydec($yh['league']['away_mean']) }}.</p>
         @if($yLimited)
             <p class="text-muted small mt-2 mb-0" data-testid="yellows-limited-history">Storico limitato: le medie si basano su meno di 5 partite con gialli validi per almeno una delle due squadre, la stima è meno affidabile.</p>
@@ -892,8 +868,7 @@
 </div>
 @endif
 
-<div class="mt-5 mb-1 pt-3 border-top"><span class="text-muted small text-uppercase fw-semibold">Quote bookmaker</span></div>
-
+<!-- Quote bookmaker: from here on, bookmaker data (tab "Quote e Valore") -->
 </div>{{-- /pane analisi --}}
 <div class="rb-pane" data-pane="quote">
 {{-- Mercato 1X2 (Odds V1) — raw market information only. Certified pre-match snapshots,
