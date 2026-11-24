@@ -155,6 +155,18 @@
     .rb-ov__exp--wide b { font-size: inherit; }
     .rb-ov__row--unsupported .rb-ov__name, .rb-ov__row--insufficient .rb-ov__name { color: #5b6f66; }
     .rb-ov__go a { font-size: .85rem; white-space: nowrap; }
+    .rb-ov__line b, .rb-ov__line small { white-space: nowrap; }
+    /* Goal strip as a 2x2 grid (BTTS | O/U 2.5, goals | clean sheet): wide enough for the Goal/NoGoal and Over/Under tiles */
+    @media (min-width: 768px) {
+        .rb-strip--2x2 .rb-strip__cell { border-left: 0 !important; }
+        .rb-strip--2x2 .rb-strip__cell:nth-child(odd) { border-right: 1px solid var(--rb-line); }
+        .rb-strip--2x2 .rb-strip__cell:nth-child(n+3) { border-top: 1px solid var(--rb-line); }
+    }
+    /* Sidebar: aligned with the first main panel; on large screens it follows the scroll so the right column is never an empty strip */
+    .rb-match aside.rb-side { margin-top: 1rem; }
+    @media (min-width: 992px) {
+        .rb-match aside.rb-side { position: sticky; top: .75rem; align-self: flex-start; max-height: calc(100vh - 1.5rem); overflow-y: auto; scrollbar-width: thin; }
+    }
     @media (max-width: 767.98px) {
         .rb-ov__row { grid-template-columns: 1fr auto; }
         .rb-ov__exp, .rb-ov__line, .rb-ov__exp--wide { grid-column: 1 / -1; }
@@ -455,9 +467,9 @@
         $gfgaA = $gfga($awaySeasonAnalytics ?? null);
         $n2 = fn ($v) => number_format((float) $v, 2, ',', '');
     @endphp
-    <div class="rb-strip row g-0 text-center mb-3" data-testid="summary-goal-ou">
+    <div class="rb-strip rb-strip--2x2 row g-0 text-center mb-3" data-testid="summary-goal-ou">
         @if($sumBtts !== null)
-        <div class="col-12 col-md rb-strip__cell p-2" data-testid="goal-btts">
+        <div class="col-12 col-md-6 rb-strip__cell p-2" data-testid="goal-btts">
             <div class="small fw-semibold mb-1">Entrambe segnano (BTTS)</div>
             <div class="row g-2">
                 <div class="col-6" data-summary="goal"><div class="rb-yes py-1"><div class="small">Goal</div><div class="fs-5 fw-bold" data-btts="yes">{{ $pct($sumBtts['yes'] * 100) }}</div>{{ $fairSpan($sumBtts['yes']) }}</div></div>
@@ -466,7 +478,7 @@
         </div>
         @endif
         @if($sumOu !== null)
-        <div class="col-12 col-md rb-strip__cell p-2">
+        <div class="col-12 col-md-6 rb-strip__cell p-2">
             <div class="small fw-semibold mb-1">Over/Under 2,5</div>
             <div class="row g-2">
                 <div class="col-6" data-summary="over25"><div class="rb-yes py-1"><div class="small">Over</div><div class="fs-5 fw-bold">{{ $pct($sumOu['over'] * 100) }}</div>{{ $fairSpan($sumOu['over']) }}</div></div>
@@ -475,14 +487,14 @@
         </div>
         @endif
         @if($gfgaH !== null && $gfgaA !== null)
-        <div class="col-12 col-md rb-strip__cell p-2" data-testid="summary-goals-avg">
+        <div class="col-12 col-md-6 rb-strip__cell p-2" data-testid="summary-goals-avg">
             <div class="small fw-semibold mb-1">Gol fatti / subiti (media)</div>
             <div class="small d-flex justify-content-around align-items-center">
                 <span>{{ $logo('teams', $pl['logos']['home'] ?? null, $match->homeTeam->name, 'rb-mini') }}<div class="fw-bold">{{ $n2($gfgaH['gf']) }} / {{ $n2($gfgaH['ga']) }}</div></span>
                 <span>{{ $logo('teams', $pl['logos']['away'] ?? null, $match->awayTeam->name, 'rb-mini') }}<div class="fw-bold">{{ $n2($gfgaA['gf']) }} / {{ $n2($gfgaA['ga']) }}</div></span>
             </div>
         </div>
-        <div class="col-12 col-md rb-strip__cell p-2" data-testid="summary-clean-sheet">
+        <div class="col-12 col-md-6 rb-strip__cell p-2" data-testid="summary-clean-sheet">
             <div class="small fw-semibold mb-1">Clean sheet</div>
             <div class="small d-flex justify-content-around align-items-center">
                 <span>{{ $logo('teams', $pl['logos']['home'] ?? null, $match->homeTeam->name, 'rb-mini') }}<div class="fw-bold">{{ $gfgaH['cs'] }}%</div></span>
@@ -2606,6 +2618,9 @@
         if (!found) { name = 'analisi'; }
         buttons.forEach(function (b) { var on = b.getAttribute('data-rb-tab') === name; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
         root.querySelectorAll('.rb-pane').forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-pane') === name); });
+        // Mobile: keep the active tab visible inside the horizontally scrollable tab bar (no vertical page scroll).
+        var act = root.querySelector('.rb-tabs .is-active'), bar = root.querySelector('.rb-tabs');
+        if (act && bar && bar.scrollWidth > bar.clientWidth) { bar.scrollTo({ left: act.parentElement.offsetLeft - (bar.clientWidth - act.parentElement.offsetWidth) / 2, behavior: 'smooth' }); }
     }
     root.classList.add('rb-js');
     buttons.forEach(function (b) { b.addEventListener('click', function () { activate(b.getAttribute('data-rb-tab')); try { history.replaceState(null, '', '#' + b.getAttribute('data-rb-tab')); } catch (e) {} }); });
