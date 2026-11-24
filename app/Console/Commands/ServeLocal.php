@@ -32,6 +32,12 @@ class ServeLocal extends Command
     /** Unix time of the last official capture attempt (startup or periodic); null = none yet in this process. */
     private ?int $lastOfficialCaptureAt = null;
 
+    /** Step 145 — cadence of the periodic PUBLIC_LATEST refresh check while the server runs (12h). */
+    public const PUBLIC_REFRESH_INTERVAL_SECONDS = 43200;
+
+    /** Unix time of the last public refresh attempt (startup or periodic); null = none yet in this process. */
+    private ?int $lastPublicRefreshAt = null;
+
     public function handle(
         ApiFootballResultRefreshService       $refreshService,
         ApiFootballFixtureSyncService         $fixtureService,
@@ -69,12 +75,15 @@ class ServeLocal extends Command
         // unreachable for that entire time. The site is reachable the moment
         // startDevServer() returns; this call only delays the command's own
         // entry into the periodic sleep loop below, not the site itself.
-        // Still exactly once per process start, never inside the loop — the
+        // Exactly once per process start here; afterwards the loop re-checks every
+        // PUBLIC_REFRESH_INTERVAL_SECONDS (runPeriodicPublicPredictionsRefresh). The
         // per-match/per-day freshness guard already in
-        // PublicPredictionRecorder/PublicPredictionRefreshService is the only
-        // source of truth for whether any work actually happens here.
+        // PublicPredictionRecorder/PublicPredictionRefreshService stays the only
+        // source of truth for whether any work actually happens on a given call.
         $this->info('[startup] Refreshing public predictions...');
         $this->runPublicPredictionsRefresh();
+        // The 12h cadence counts from the END of this (possibly long) startup refresh.
+        $this->lastPublicRefreshAt = time();
 
         $interval = max(60, (int) $this->option('interval'));
         $this->info("Result refresh every {$interval}s. Ctrl+C to stop.");
@@ -96,6 +105,7 @@ class ServeLocal extends Command
             $this->runPendingInjuries($injuriesService);
             $this->runOddsSync();
             $this->runPeriodicOfficialCapture();
+            $this->runPeriodicPublicPredictionsRefresh();
         }
 
         return self::SUCCESS;
@@ -329,6 +339,31 @@ class ServeLocal extends Command
      * fail-safe posture as the official capture calls above: a failure here
      * must never prevent the dev server from starting.
      */
+    /**
+     * Step 145 — keeps the portal's PUBLIC_LATEST predictions fresh while `robetting:serve` stays up (new fixtures, new day).
+     * Same cadence mechanism as runPeriodicOfficialCapture(): due only after PUBLIC_REFRESH_INTERVAL_SECONDS since the previous
+     * attempt (startup or periodic); the timestamp is advanced BEFORE running, so an error is retried at the next cadence, never
+     * on every 300s tick. It runs the SAME command as startup (`robetting:refresh-public-predictions --days=30`), whose per-match
+     * per-day guard makes an extra check cheap (matches already refreshed today cost one light query each) and whose eligibility
+     * (future kickoffs only, 5 leagues + 3 UEFA club competitions) is unchanged. The loop is single-threaded: no overlapping runs.
+     *
+     * @return bool true when the refresh command was invoked
+     */
+    public function runPeriodicPublicPredictionsRefresh(?int $now = null): bool
+    {
+        $now ??= time();
+        if ($this->lastPublicRefreshAt !== null
+            && $now - $this->lastPublicRefreshAt < self::PUBLIC_REFRESH_INTERVAL_SECONDS) {
+            return false;
+        }
+        $this->lastPublicRefreshAt = $now;
+
+        $this->info('[periodic] public predictions refresh due...');
+        $this->runPublicPredictionsRefresh();
+
+        return true;
+    }
+
     private function runPublicPredictionsRefresh(): void
     {
         try {
