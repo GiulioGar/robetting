@@ -12,10 +12,9 @@
         if ($f === null) { return ''; }
         $tip = 'Forma basata sui risultati delle ultime 5 partite ufficiali. Non considera la forza degli avversari.';
         if (! $f['available']) {
-            return new \Illuminate\Support\HtmlString('<div class="small fw-normal text-muted" data-form="' . $side . '" data-form-level="n.d." title="' . e($tip) . '">Forma n.d.</div>');
+            return new \Illuminate\Support\HtmlString('<div class="rb-hero__form fw-normal" data-form="' . $side . '" data-form-level="n.d." title="' . e($tip) . '">Forma n.d.</div>');
         }
-        $cls = ['Eccellente' => 'success', 'Buona' => 'info', 'Media' => 'secondary', 'Scarsa' => 'warning', 'Disastrosa' => 'danger'][$f['level']] ?? 'secondary';
-        return new \Illuminate\Support\HtmlString('<div class="fw-normal" data-form="' . $side . '" data-form-level="' . e($f['level']) . '" title="' . e($tip) . '"><span class="badge text-bg-' . $cls . '">' . e($f['level']) . '</span> <span class="text-muted small">' . (int) $f['points'] . '/15</span></div>');
+        return new \Illuminate\Support\HtmlString('<div class="rb-hero__form fw-normal" data-form="' . $side . '" data-form-level="' . e($f['level']) . '" title="' . e($tip) . '">Forma: <span class="fw-semibold">' . e($f['level']) . '</span> · ' . (int) $f['points'] . '/15</div>');
     };
     // Model fair odds (1/p) under a probability: secondary to the percentage, never a bookmaker price.
     $fairSpan = function (?float $p) {
@@ -74,43 +73,92 @@
 @endphp
 
 {{-- A. Header --}}
-<div class="mb-4">
-    <div class="text-muted small mb-1">
-        <a href="{{ route('competitions.seasons.show', ['competition' => $match->competition->slug, 'season' => $match->season->year_start]) }}" class="link-body-emphasis text-decoration-none">{{ $match->competition->name }}</a>
+<style>
+    .rb-hero { background: #14392b; color: #f1f6f3; border-radius: .75rem; padding: 1rem 1.25rem 1.1rem; }
+    .rb-hero a { color: inherit; text-decoration: none; }
+    .rb-hero a:hover { text-decoration: underline; }
+    .rb-hero__meta { font-size: .8125rem; color: #b9cfc4; }
+    .rb-hero__status { display: inline-block; padding: .05rem .55rem; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font-size: .75rem; font-weight: 600; }
+    .rb-hero__status--live { background: #c0392b; }
+    .rb-hero__grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: 1rem 0 .5rem; }
+    .rb-hero__team { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+    .rb-hero__team--home { justify-content: flex-end; text-align: right; }
+    .rb-hero__crest { flex: 0 0 auto; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .95rem; letter-spacing: .02em; }
+    .rb-hero__name { font-size: 1.25rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+    .rb-hero__form { font-size: .8125rem; color: #b9cfc4; margin-top: .15rem; }
+    .rb-hero__score { text-align: center; min-width: 6.5rem; }
+    .rb-hero__score-main { font-size: 2.1rem; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+    .rb-hero__score-sub { font-size: .8125rem; color: #b9cfc4; }
+    .rb-hero__foot { text-align: center; font-size: .8125rem; color: #b9cfc4; }
+    @media (max-width: 575.98px) {
+        .rb-hero { padding: .85rem .9rem; }
+        .rb-hero__grid { grid-template-columns: 1fr auto 1fr; gap: .5rem; }
+        .rb-hero__team, .rb-hero__team--home { flex-direction: column; justify-content: flex-start; text-align: center; gap: .35rem; }
+        .rb-hero__team--home .rb-hero__crest { order: -1; }
+        .rb-hero__name { font-size: .95rem; }
+        .rb-hero__crest { width: 2.25rem; height: 2.25rem; font-size: .8rem; }
+        .rb-hero__score { min-width: 4.5rem; }
+        .rb-hero__score-main { font-size: 1.6rem; }
+    }
+    .rb-summary { border: 1px solid #cfdcd5; border-left: 4px solid #14392b; }
+    .rb-summary__top { background: #e8f1ec; border-radius: .4rem; }
+    .rb-summary__extra { font-size: .875rem; }
+</style>
+@php
+    $crest = function (string $name) {
+        $words = preg_split('/[\s\-\.\']+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY);
+        $skip = ['fc', 'ac', 'as', 'ss', 'us', 'cf', 'sc', 'rc', 'afc', 'de', 'di', 'la', 'le', 'del', '1.'];
+        $kept = array_values(array_filter($words, fn ($w) => ! in_array(mb_strtolower($w), $skip, true)));
+        $words = $kept ?: $words;
+        $ini = count($words) > 1
+            ? mb_substr($words[0], 0, 1) . mb_substr($words[1], 0, 1)
+            : mb_substr($words[0] ?? '?', 0, 3);
+        return mb_strtoupper($ini);
+    };
+@endphp
+<div class="mb-4 rb-hero" data-testid="match-header">
+    <div class="rb-hero__meta text-center">
+        <a href="{{ route('competitions.seasons.show', ['competition' => $match->competition->slug, 'season' => $match->season->year_start]) }}">{{ $match->competition->name }}</a>
         · {{ $match->season->name }}
         @if($match->matchday) · Giornata {{ $match->matchday }} @elseif($match->round) · {{ $match->round }} @endif
-        · <span class="badge bg-{{ $statusBadge[0] }}">{{ $statusBadge[1] }}</span>
+        · <span class="rb-hero__status {{ $match->status === 'live' ? 'rb-hero__status--live' : '' }}" data-testid="match-status">{{ $statusBadge[1] }}</span>
     </div>
-    <div class="d-flex align-items-center justify-content-center gap-3 py-3">
-        <div class="text-end flex-fill fs-4 fw-semibold">
-            <a href="{{ route('teams.show', $match->home_team_id) }}" class="link-body-emphasis text-decoration-none">{{ $match->homeTeam->name }}</a>
-            {{ $formBadge($formLevels['home'] ?? null, 'home') }}
+    <div class="rb-hero__grid">
+        <div class="rb-hero__team rb-hero__team--home">
+            <div>
+                <div class="rb-hero__name"><a href="{{ route('teams.show', $match->home_team_id) }}">{{ $match->homeTeam->name }}</a></div>
+                {{ $formBadge($formLevels['home'] ?? null, 'home') }}
+            </div>
+            <div class="rb-hero__crest" aria-hidden="true">{{ $crest($match->homeTeam->name) }}</div>
         </div>
-        <div class="text-center px-3" style="min-width:110px">
+        <div class="rb-hero__score">
             @if($match->status === 'live')
                 @if($hasLive)
-                    <div class="fs-2 fw-bold text-danger">{{ $match->current_home_score }} – {{ $match->current_away_score }}</div>
-                    <div class="text-danger small">
+                    <div class="rb-hero__score-main">{{ $match->current_home_score }} – {{ $match->current_away_score }}</div>
+                    <div class="rb-hero__score-sub">
                         {{ $liveStatusLabel }}@if($match->live_minute !== null) · {{ $match->live_minute }}'@endif
                     </div>
                 @else
-                    <div class="fs-4 text-danger">Live</div>
+                    <div class="rb-hero__score-main">Live</div>
                 @endif
             @elseif($hasFt)
-                <div class="fs-2 fw-bold">{{ $match->home_score_ft }} – {{ $match->away_score_ft }}</div>
+                <div class="rb-hero__score-main">{{ $match->home_score_ft }} – {{ $match->away_score_ft }}</div>
             @else
-                <div class="fs-4 text-muted">vs</div>
+                <div class="rb-hero__score-main" style="font-weight:500;opacity:.8">vs</div>
             @endif
             @if($hasHt)
-                <div class="text-muted small">HT {{ $match->home_score_ht }} – {{ $match->away_score_ht }}</div>
+                <div class="rb-hero__score-sub">HT {{ $match->home_score_ht }} – {{ $match->away_score_ht }}</div>
             @endif
         </div>
-        <div class="text-start flex-fill fs-4 fw-semibold">
-            <a href="{{ route('teams.show', $match->away_team_id) }}" class="link-body-emphasis text-decoration-none">{{ $match->awayTeam->name }}</a>
-            {{ $formBadge($formLevels['away'] ?? null, 'away') }}
+        <div class="rb-hero__team">
+            <div class="rb-hero__crest" aria-hidden="true">{{ $crest($match->awayTeam->name) }}</div>
+            <div>
+                <div class="rb-hero__name"><a href="{{ route('teams.show', $match->away_team_id) }}">{{ $match->awayTeam->name }}</a></div>
+                {{ $formBadge($formLevels['away'] ?? null, 'away') }}
+            </div>
         </div>
     </div>
-    <div class="text-muted small text-center">
+    <div class="rb-hero__foot">
         {{ $kickoffRome?->format('d/m/Y H:i') ?? '–' }}
     </div>
 </div>
@@ -131,17 +179,17 @@
     ];
     $ppMax = max($pp['probability_home'], $pp['probability_draw'], $pp['probability_away']);
 @endphp
-<div class="mt-4" data-testid="public-prediction">
-    <h2 class="fs-5 fw-semibold mb-3">Pronostico Robetting</h2>
-    <div class="card">
+<div class="mt-3" data-testid="public-prediction">
+    <h2 class="fs-5 fw-semibold mb-2">Pronostico Robetting</h2>
+    <div class="card rb-summary">
         <div class="card-body p-3">
             <div class="row text-center g-2">
                 @foreach($ppOutcomes as $o)
                 @php $isTop = $o['prob'] === $ppMax; @endphp
                 <div class="col-4">
-                    <div class="rounded py-2 {{ $isTop ? 'bg-primary-subtle border border-primary-subtle' : '' }}">
+                    <div class="rounded py-2 {{ $isTop ? 'rb-summary__top' : '' }}">
                         <div class="text-muted small">{{ $o['label'] }}</div>
-                        <div class="fs-4 {{ $isTop ? 'fw-bold text-primary-emphasis' : 'fw-semibold' }}">{{ $pct($o['prob'] * 100) }}</div>
+                        <div class="fs-4 {{ $isTop ? 'fw-bold' : 'fw-semibold' }}">{{ $pct($o['prob'] * 100) }}</div>
                         <div class="text-muted small">
                             Quota equa {{ $o['odds'] !== null ? number_format($o['odds'], 2) : '–' }}
                         </div>
@@ -163,6 +211,27 @@
                 @endforeach
             </div>
             @endif
+            @php
+                // Summary row reuses the already-computed GOAL markets (same $goalMarkets as the full block below); nothing is recalculated.
+                $sumOu = $goalMarkets['total_goals']['2.5'] ?? null;
+                $sumBtts = $goalMarkets['btts'] ?? null;
+            @endphp
+            @if($sumOu !== null || $sumBtts !== null)
+            <div class="row text-center g-2 mt-1 rb-summary__extra" data-testid="summary-goal-ou">
+                @if($sumBtts !== null)
+                <div class="col-6 col-sm-3" data-summary="goal"><div class="text-muted small">Goal</div><div class="fw-semibold">{{ $pct($sumBtts['yes'] * 100) }}</div>{{ $fairSpan($sumBtts['yes']) }}</div>
+                <div class="col-6 col-sm-3" data-summary="nogoal"><div class="text-muted small">NoGoal</div><div class="fw-semibold">{{ $pct($sumBtts['no'] * 100) }}</div>{{ $fairSpan($sumBtts['no']) }}</div>
+                @endif
+                @if($sumOu !== null)
+                <div class="col-6 col-sm-3" data-summary="over25"><div class="text-muted small">Over 2,5</div><div class="fw-semibold">{{ $pct($sumOu['over'] * 100) }}</div>{{ $fairSpan($sumOu['over']) }}</div>
+                <div class="col-6 col-sm-3" data-summary="under25"><div class="text-muted small">Under 2,5</div><div class="fw-semibold">{{ $pct($sumOu['under'] * 100) }}</div>{{ $fairSpan($sumOu['under']) }}</div>
+                @endif
+            </div>
+            @endif
+            <div class="small mt-2 d-flex flex-wrap justify-content-between gap-2" data-testid="summary-links">
+                <span class="text-muted">Quote eque Robetting: non sono quote bookmaker.</span>
+                <a href="{{ !empty($goalComparison) ? '#confronto-bookmaker' : '#mercato-1x2' }}">{{ !empty($goalComparison) ? 'Confronta con le quote bookmaker' : 'Vai al mercato 1X2' }} →</a>
+            </div>
             @if($pp['fallback_used'])
             @php
                 $fbr = $pp['fallback_reason'] ?? [];
@@ -667,7 +736,7 @@
 
 {{-- Mercato 1X2 (Odds V1) — raw market information only. Certified pre-match snapshots,
      latest per bookmaker. NOT a value signal: no edge/ROI/stake/recommendation here. --}}
-<div class="mt-4" data-testid="market-1x2">
+<div class="mt-4" id="mercato-1x2" data-testid="market-1x2">
     <h2 class="fs-5 fw-semibold mb-3">Mercato 1X2
         @if($matchViewMode !== 'pre_match')<span class="text-muted small fw-normal">(ultimo snapshot pre-match, dato storico)</span>@endif
     </h2>
@@ -794,7 +863,7 @@
     $gcRows = array_values(array_filter($gc['markets'], fn($e) => $e['status'] === 'ok'));
     $gcRome = fn($t) => $t->copy()->setTimezone('Europe/Rome');
 @endphp
-<div class="mt-4" data-testid="goal-comparison">
+<div class="mt-4" id="confronto-bookmaker" data-testid="goal-comparison">
     <h2 class="fs-5 fw-semibold mb-3">Confronto GOAL con bookmaker</h2>
     @if(count($gcRows) === 0)
         <p class="text-muted small mb-0" data-testid="goal-comparison-empty">
