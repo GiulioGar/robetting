@@ -7,7 +7,7 @@
         ->map(fn ($r, $line) => ['line' => (string) $line, 'over' => (float) $r['over'], 'under' => (float) $r['under'], 'd' => abs((float) $r['over'] - 0.5)])
         ->sortBy('d')->take(3)->sortBy(fn ($x) => (float) $x['line'])->values();
     $fq = fn (float $p) => \App\Support\FairOdds::fromProbability($p);
-    $fqTxt = fn (float $p) => $fq($p) === null ? '–' : number_format($fq($p), 2, ',', '');
+    $fqTxt = fn (float $p) => $fq($p) === null ? '–' : number_format($fq($p), 2);
 @endphp
 @if(($scope ?? null) === \App\Services\Prediction\StatFamilyScope::UEFA_EXTENDED)
 <div class="small text-muted mb-2" data-testid="{{ $k }}-extended-note"><span class="badge text-bg-light border fw-normal">Fuori campione</span> Stima applicata alle coppe europee, fuori dal campione di addestramento (cinque campionati nazionali): affidabilità inferiore, da leggere con cautela.</div>

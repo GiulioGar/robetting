@@ -5,7 +5,7 @@
     $ovDec = fn (?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
     $ovFair = function (float $p) {
         $f = \App\Support\FairOdds::fromProbability($p);
-        return $f === null ? '–' : number_format($f, 2, ',', '');
+        return $f === null ? '–' : number_format($f, 2); // dot, like every other fair-odds figure on the page (tables, 1X2 tiles)
     };
     // The most balanced available line (over closest to 50%) and the favoured side of it.
     $ovLine = function (array $rows) use ($pct, $ovFair) {
@@ -51,7 +51,11 @@
             $rows = $k === 'corner'
                 ? collect($an['over'])->map(fn ($p, $line) => ['over' => $p, 'under' => $an['under'][$line]])->all()
                 : $an['total_lines'];
-            $families[] = ['key' => $k, 'name' => $name, 'unit' => $unit, 'state' => 'ok', 'h' => $ovDec($an['mu_home']), 'a' => $ovDec($an['mu_away']), 't' => $ovDec($an['expected_total']), 'line' => $ovLine($rows), 'href' => '#fam-' . $k, 'ext' => ($an['scope'] ?? null) === \App\Services\Prediction\StatFamilyScope::UEFA_EXTENDED];
+            $families[] = ['key' => $k, 'name' => $name, 'unit' => $unit, 'state' => 'ok', 'h' => $ovDec($an['mu_home']), 'a' => $ovDec($an['mu_away']), 't' => $ovDec($an['expected_total']), 'line' => $ovLine($rows), 'href' => '#fam-' . $k, 'ext' => ($an['scope'] ?? null) === \App\Services\Prediction\StatFamilyScope::UEFA_EXTENDED,
+                // Same threshold as the detail blocks' "Storico limitato" note (< 5 matches with data for at least one team).
+                'limited' => in_array($k, ['corner', 'sot'], true)
+                    ? min((int) ($an['features']['h_n10'] ?? 0), (int) ($an['features']['a_n10'] ?? 0)) < 5
+                    : min((int) ($an['history']['home_team']['matches_10'] ?? 0), (int) ($an['history']['away_team']['matches_10'] ?? 0)) < 5];
         }
     }
 @endphp
@@ -61,7 +65,8 @@
     <p class="text-muted small mb-3">Medie attese e linea più equilibrata di ogni famiglia. Quote eque Robetting, non quote bookmaker.</p>
     @foreach($families as $f)
     <div class="rb-ov__row rb-ov__row--{{ $f['state'] }}" data-family="{{ $f['key'] }}" data-state="{{ $f['state'] }}">
-        <div class="rb-ov__name">{{ $f['name'] }}@if($f['ext'] ?? false)<span class="d-block small fw-normal text-muted" data-testid="overview-extended-{{ $f['key'] }}">fuori campione</span>@endif</div>
+        <div class="rb-ov__name">{{ $f['name'] }}@if($f['ext'] ?? false)<span class="d-block small fw-normal text-muted" data-testid="overview-extended-{{ $f['key'] }}">fuori campione</span>@endif
+            @if($f['limited'] ?? false)<span class="d-block small fw-normal text-muted" data-testid="overview-limited-{{ $f['key'] }}">storico limitato</span>@endif</div>
         @if($f['state'] === 'ok')
             <div class="rb-ov__exp"><span>Casa <b>{{ $f['h'] }}</b></span><span>Trasf. <b>{{ $f['a'] }}</b></span><span>Totale <b>{{ $f['t'] }}</b></span><small class="text-muted">{{ $f['unit'] }} attesi</small></div>
             <div class="rb-ov__line">@if($f['line'])<b>{{ $f['line']['label'] }}</b> · {{ $f['line']['p'] }} <small class="text-muted">q. equa {{ $f['line']['q'] }}</small>@else<span class="text-muted">–</span>@endif</div>

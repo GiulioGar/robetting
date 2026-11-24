@@ -104,6 +104,30 @@ class MatchPageCornerAnalysisTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('valore atteso', $block);
     }
 
+    // Step 146 — QA findings: fair odds use the same decimal separator everywhere (dot, like the tables), and the limited-history
+    // caveat is shown for CORNER like for the other families, in the detail block AND in the overview row.
+    public function test_G_fair_odds_format_is_consistent_and_limited_history_is_flagged_only_when_needed(): void
+    {
+        $match = $this->match();
+
+        $limited = $this->availableResult();                       // a_n10 = 0 -> limited
+        $this->fakeService($limited, 1);
+        $html = $this->get(route('matches.show', $match))->assertOk()->getContent();
+        $this->assertStringContainsString('data-testid="corner-limited-history"', $html);
+        $this->assertStringContainsString('data-testid="overview-limited-corner"', $html);
+        // highlights and overview: 'q. 1.63 / 2.58' and 'q. equa 1.63' (dot), never a comma
+        $this->assertMatchesRegularExpression('/q\. \d\.\d{2} \/ \d\.\d{2}/', $html);
+        $this->assertDoesNotMatchRegularExpression('/q\. (equa )?\d,\d{2}/', $html);
+
+        $enough = $this->availableResult();
+        $enough['features']['a_n10'] = 7;
+        $enough['features']['h_n10'] = 8;
+        $this->fakeService($enough, 1);
+        $html = $this->get(route('matches.show', $match))->assertOk()->getContent();
+        $this->assertStringNotContainsString('corner-limited-history', $html);
+        $this->assertStringNotContainsString('overview-limited-corner', $html);
+    }
+
     public function test_B_unavailable_shows_a_discreet_message_and_no_numbers(): void
     {
         $match = $this->match();

@@ -69,7 +69,7 @@
     .rb-row__probs { display: flex; gap: .3rem; justify-content: flex-end; }
     .rb-chip { display: inline-block; min-width: 3.6rem; text-align: center; padding: .25rem .35rem; border-radius: .4rem; background: #eef1ef; font-size: .8rem; color: #33463d; white-space: nowrap; }
     .rb-chip--top { background: #dff3e6; color: #0f5132; font-weight: 700; outline: 1px solid #bfe3cd; }
-    .rb-row__na { font-size: .78rem; color: #8a9a92; text-align: right; }
+    .rb-row__na { font-size: .78rem; color: #5f726a; text-align: right; }
     .rb-home__empty { background: #fff; border: 1px dashed #bcd0c6; border-radius: .75rem; padding: 1.5rem 1.25rem; text-align: center; }
     .rb-side { background: #fff; border: 1px solid var(--rb-line); border-radius: .75rem; padding: .9rem 1rem; margin-bottom: 1rem; box-shadow: 0 1px 2px rgba(20,57,43,.05); }
     .rb-side h2 { font-size: 1rem; font-weight: 600; margin: 0 0 .6rem; color: var(--rb-green); display: flex; align-items: center; gap: .55rem; }

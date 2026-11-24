@@ -27,9 +27,21 @@ class MatchPageSampleTransparencyTest extends TestCase
     private Team $away;
     private Team $other;
 
+    protected function tearDown(): void
+    {
+        \Carbon\Carbon::setTestNow();
+        \Carbon\CarbonImmutable::setTestNow();
+        parent::tearDown();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
+        // The fixture kickoff (2026-11-05) must be in the FUTURE for the page to build the pre-match prediction block
+        // (PublicMatchPredictionService::isPreMatch requires kickoff_at->isFuture()). Without a frozen clock this test silently
+        // rots once the real date passes the hard-coded kickoff (Step 146: it failed from 2026-11-05 on, not because of the page).
+        \Carbon\Carbon::setTestNow('2026-11-01 12:00:00');
+        \Carbon\CarbonImmutable::setTestNow('2026-11-01 12:00:00');
         $country = Country::create(['name' => 'Europe', 'code' => 'EU']);
         $this->c = Competition::create(['name' => 'UEFA Europa League', 'slug' => 'uefa-europa-league', 'country_id' => $country->id]);
         $this->s = Season::create(['competition_id' => $this->c->id, 'name' => '2026/27', 'year_start' => 2026, 'year_end' => 2027]);

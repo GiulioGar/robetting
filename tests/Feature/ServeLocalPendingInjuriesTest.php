@@ -37,6 +37,10 @@ class ServeLocalPendingInjuriesTest extends TestCase
         $this->seed(ApiFootballDataSourceSeeder::class);
         config(['api-football.api_key'  => 'test-key']);
         config(['api-football.base_url' => 'https://v3.football.api-sports.io']);
+        // These tests count the API calls of the INJURIES sync only. The prospective odds collections (added 2026-10-26, after
+        // this file) also call the API at startup for any competition with a fixture in the horizon, so they are isolated here
+        // (Step 146: 3 tests had been failing since then because of that, not because of the injuries sync).
+        config(['api-football.odds.enabled' => false, 'api-football.goal_odds.enabled' => false]);
     }
 
     // -------------------------------------------------------------------------

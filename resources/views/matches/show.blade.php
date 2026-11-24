@@ -292,13 +292,13 @@
 </div>
 
 <ul class="rb-tabs" role="tablist" aria-label="Sezioni della partita" data-testid="match-tabs">
-    <li class="flex-fill d-flex"><button type="button" role="tab" class="is-active" data-rb-tab="analisi">Analisi Match</button></li>
+    <li class="flex-fill d-flex" role="presentation"><button type="button" role="tab" aria-selected="true" class="is-active" data-rb-tab="analisi">Analisi Match</button></li>
     @if($matchViewMode === 'pre_match')
-    <li class="flex-fill d-flex"><button type="button" role="tab" data-rb-tab="confronto">Confronto Squadre</button></li>
-    <li class="flex-fill d-flex"><button type="button" role="tab" data-rb-tab="dettagli">Statistiche Dettagliate</button></li>
-    <li class="flex-fill d-flex"><button type="button" role="tab" data-rb-tab="h2h">H2H</button></li>
+    <li class="flex-fill d-flex" role="presentation"><button type="button" role="tab" aria-selected="false" data-rb-tab="confronto">Confronto Squadre</button></li>
+    <li class="flex-fill d-flex" role="presentation"><button type="button" role="tab" aria-selected="false" data-rb-tab="dettagli">Statistiche Dettagliate</button></li>
+    <li class="flex-fill d-flex" role="presentation"><button type="button" role="tab" aria-selected="false" data-rb-tab="h2h">H2H</button></li>
     @endif
-    <li class="flex-fill d-flex"><button type="button" role="tab" data-rb-tab="quote">Quote e Valore</button></li>
+    <li class="flex-fill d-flex" role="presentation"><button type="button" role="tab" aria-selected="false" data-rb-tab="quote">Quote e Valore</button></li>
 </ul>
 
 <div class="row gx-4">
@@ -638,6 +638,9 @@
             </div>
         </div>
         </details>
+        @if(min((int) ($f['h_n10'] ?? 0), (int) ($f['a_n10'] ?? 0)) < 5)
+            <p class="text-muted small mt-2 mb-0" data-testid="corner-limited-history">Storico limitato: le medie si basano su meno di 5 partite con dati per almeno una delle due squadre, la stima è meno affidabile.</p>
+        @endif
         <p class="text-muted small mt-2 mb-0">Modello sperimentale: stima statistica basata sullo storico dei corner, solo a scopo informativo.</p>
     @endif
 </div>
