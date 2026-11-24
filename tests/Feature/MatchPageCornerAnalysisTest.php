@@ -125,6 +125,10 @@ class MatchPageCornerAnalysisTest extends TestCase
         $response->assertOk();
         $this->assertNull($response->viewData('cornerAnalysis'));
         $response->assertDontSee('data-testid="corner-analysis"', false);
+        // Step 140: the overview keeps the family recognisable, flagged as unsupported (no prediction is shown).
+        $response->assertSee('data-family="corner" data-state="unsupported"', false);
+        $response->assertSee('competizione non coperta da questa analisi');
+        $this->assertSame(['corner'], $response->viewData('unsupportedFamilies'));
     }
 
     public function test_D_finished_match_hides_the_section_and_never_calls_the_service(): void

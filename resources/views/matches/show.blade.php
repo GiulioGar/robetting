@@ -145,6 +145,21 @@
     .rb-more > summary::before { content: '▸'; display: inline-block; margin-right: .5rem; transition: transform .15s; }
     .rb-more[open] > summary::before { transform: rotate(90deg); }
     .rb-more > summary::-webkit-details-marker { display: none; }
+    /* Statistical overview: one compact row per family */
+    .rb-ov__row { display: grid; grid-template-columns: 8.5rem minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; gap: .4rem .9rem; padding: .6rem .25rem; border-top: 1px solid var(--rb-line); }
+    .rb-ov__row:first-of-type { border-top: 0; }
+    .rb-ov__name { font-weight: 600; color: var(--rb-green); }
+    .rb-ov__exp { display: flex; flex-wrap: wrap; gap: .15rem .9rem; align-items: baseline; font-size: .9rem; }
+    .rb-ov__exp b { font-size: 1.05rem; }
+    .rb-ov__exp--wide { grid-column: 2 / 4; font-size: .85rem; display: block; }
+    .rb-ov__exp--wide b { font-size: inherit; }
+    .rb-ov__row--unsupported .rb-ov__name, .rb-ov__row--insufficient .rb-ov__name { color: #5b6f66; }
+    .rb-ov__go a { font-size: .85rem; white-space: nowrap; }
+    @media (max-width: 767.98px) {
+        .rb-ov__row { grid-template-columns: 1fr auto; }
+        .rb-ov__exp, .rb-ov__line, .rb-ov__exp--wide { grid-column: 1 / -1; }
+        .rb-ov__go { grid-column: 2; grid-row: 1; }
+    }
     .rb-match .card { overflow-x: auto; }
     .rb-match .card table { font-size: .875rem; }
     @media (max-width: 575.98px) {
@@ -419,10 +434,12 @@
 </div>
 @endif
 
+@includeWhen($matchViewMode === 'pre_match', 'matches.partials.stats-overview')
+
 {{-- Probabilità GOAL Robetting — Bivariate Poisson from the same Candidate47 lambdas as the box above. Derived, not stored. --}}
 @if(!empty($goalMarkets))
 @php $gm = $goalMarkets; @endphp
-<div class="mt-4" data-testid="goal-markets">
+<div class="mt-4" id="fam-goal" data-testid="goal-markets">
     <h2 class="fs-5 fw-semibold mb-3">Probabilità GOAL Robetting <span class="text-muted fw-normal fs-6">· Analisi Gol</span></h2>
     @php
         // Top strip: reuses the already-computed GOAL markets (same $goalMarkets as the tables below) and the existing season
@@ -475,7 +492,8 @@
         @endif
     </div>
     @if($gfgaH !== null && $gfgaA !== null)<div class="text-muted small mb-3" style="margin-top:-.5rem">Medie e clean sheet: partite della stagione in corso nella competizione, prima del calcio d'inizio.</div>@endif
-    <div class="row g-3">
+    <details class="rb-more mt-2" data-testid="goal-more"><summary>Tutte le linee Over/Under, Multigol e Team Goals</summary>
+    <div class="row g-3 mt-1">
         <div class="col-12 col-xl-6" data-testid="goal-over-under">
             <div class="card h-100">
                 <div class="card-header py-2 small fw-semibold">Over/Under gol totali</div>
@@ -534,6 +552,7 @@
             </div>
         </div>
     </div>
+    </details>
 </div>
 @endif
 
@@ -544,7 +563,7 @@
     $ca = $cornerAnalysis;
     $dec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
 @endphp
-<div class="mt-4" data-testid="corner-analysis">
+<div class="mt-4" id="fam-corner" data-testid="corner-analysis">
     <h2 class="fs-5 fw-semibold mb-1">Analisi corner <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
     @if(empty($ca['available']))
         <p class="text-muted small mb-0" data-testid="corner-unavailable">Dati insufficienti per l'analisi dei corner di questa partita.</p>
@@ -619,7 +638,7 @@
     $sa = $sotAnalysis;
     $sdec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
 @endphp
-<div class="mt-4" data-testid="sot-analysis">
+<div class="mt-4" id="fam-sot" data-testid="sot-analysis">
     <h2 class="fs-5 fw-semibold mb-1">Analisi tiri in porta <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
     @if(empty($sa['available']))
         <p class="text-muted small mb-0" data-testid="sot-unavailable">Dati insufficienti per l'analisi dei tiri in porta di questa partita.</p>
@@ -697,7 +716,7 @@
     $fa = $foulsAnalysis;
     $fdec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
 @endphp
-<div class="mt-4" data-testid="fouls-analysis">
+<div class="mt-4" id="fam-fouls" data-testid="fouls-analysis">
     <h2 class="fs-5 fw-semibold mb-1">Analisi falli <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
     @if(empty($fa['available']))
         <p class="text-muted small mb-0" data-testid="fouls-unavailable">Dati insufficienti per l'analisi dei falli di questa partita.</p>
@@ -782,7 +801,7 @@
     $ya = $yellowsAnalysis;
     $ydec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
 @endphp
-<div class="mt-4" data-testid="yellows-analysis">
+<div class="mt-4" id="fam-yellows" data-testid="yellows-analysis">
     <h2 class="fs-5 fw-semibold mb-1">Analisi cartellini gialli <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
     <p class="small text-muted mb-2" data-testid="yellows-scope">Ammonizioni (cartellini gialli) ai giocatori: non sono inclusi cartellini allo staff, cartellini rossi e punti ammonizione.</p>
     @if(empty($ya['available']))
@@ -1350,7 +1369,7 @@
     .stats-scope-root:has(#scope-total:checked) [data-scope-panel="competition"] { display: none; }
     .stats-scope-root:has(#scope-competition:checked) [data-scope-panel="total"] { display: none; }
 </style>
-<div class="rb-pane" data-pane="confronto">
+<div class="rb-pane" id="pane-confronto" data-pane="confronto">
 <div class="stats-scope-root" data-testid="stats-scope-root">
 <div class="mt-5 mb-1 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
     <span class="text-muted small text-uppercase fw-semibold">Confronto squadre</span>
@@ -2454,6 +2473,24 @@
     </div>
     <div class="text-muted small mt-1">Prima di questa partita.</div>
     <a class="more" href="{{ route('competitions.seasons.show', ['competition' => $match->competition->slug, 'season' => $match->season->year_start]) }}">Classifica completa →</a>
+</section>
+@endif
+
+{{-- Without a standings table (cups, UEFA phases) the form card takes its place, so the column never starts with a gap. --}}
+@if(empty($pl['standings']) && (($formLevels['home']['available'] ?? false) || ($formLevels['away']['available'] ?? false)))
+<section class="rb-sidecard" data-testid="side-form">
+    <h3>Forma recente</h3>
+    @foreach([['name' => $match->homeTeam->name, 'f' => $formLevels['home'] ?? null], ['name' => $match->awayTeam->name, 'f' => $formLevels['away'] ?? null]] as $fr)
+    <div class="d-flex justify-content-between align-items-center gap-2 py-2 {{ $loop->first ? 'border-bottom' : '' }}">
+        <div class="small fw-semibold">{{ $fr['name'] }}</div>
+        @if($fr['f']['available'] ?? false)
+        <div class="text-end"><span class="d-inline-flex gap-1 align-middle">{{ $formPills($fr['f']) }}</span><div class="small text-muted">{{ $fr['f']['level'] }} · {{ (int) $fr['f']['points'] }}/15</div></div>
+        @else
+        <span class="small text-muted">n.d.</span>
+        @endif
+    </div>
+    @endforeach
+    <div class="text-muted small mt-1">Ultime 5 partite ufficiali.</div>
 </section>
 @endif
 

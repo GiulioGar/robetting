@@ -254,6 +254,7 @@ class MatchController extends Controller
         $data['sotAnalysis'] = $this->sotAnalysis($match, $matchViewMode);
         $data['foulsAnalysis'] = $this->foulsAnalysis($match, $matchViewMode);
         $data['yellowsAnalysis'] = $this->yellowsAnalysis($match, $matchViewMode);
+        $data['unsupportedFamilies'] = $this->unsupportedFamilies;
 
         $data['formLevels'] = $this->formLevels($match);
         $data['pageLayout'] = $this->pageLayoutData($match);
@@ -359,6 +360,21 @@ class MatchController extends Controller
         return $levels;
     }
 
+    /** Families whose model does not cover this competition (view: descriptive history only, never a prediction). */
+    private array $unsupportedFamilies = [];
+
+    /** Keeps the historical contract (null = section hidden) and records WHY, for the stats overview only. */
+    private function nullIfUnsupported(string $family, array $result): ?array
+    {
+        if (($result['reason'] ?? null) === 'competition_not_supported') {
+            $this->unsupportedFamilies[] = $family;
+
+            return null;
+        }
+
+        return $result;
+    }
+
     /**
      * "Analisi CORNER (sperimentale)". Null (section hidden) outside pre-match and for competitions the model does not cover
      * (the service returns before any feature query in that case); available=false renders a discreet "insufficient data" note.
@@ -379,7 +395,7 @@ class MatchController extends Controller
             return ['available' => false, 'reason' => 'error'];
         }
 
-        return ($result['reason'] ?? null) === 'competition_not_supported' ? null : $result;
+        return $this->nullIfUnsupported('corner', $result);
     }
 
     /**
@@ -402,7 +418,7 @@ class MatchController extends Controller
             return ['available' => false, 'reason' => 'error'];
         }
 
-        return ($result['reason'] ?? null) === 'competition_not_supported' ? null : $result;
+        return $this->nullIfUnsupported('sot', $result);
     }
 
     /**
@@ -425,7 +441,7 @@ class MatchController extends Controller
             return ['available' => false, 'reason' => 'error'];
         }
 
-        return ($result['reason'] ?? null) === 'competition_not_supported' ? null : $result;
+        return $this->nullIfUnsupported('fouls', $result);
     }
 
     /**
@@ -448,7 +464,7 @@ class MatchController extends Controller
             return ['available' => false, 'reason' => 'error'];
         }
 
-        return ($result['reason'] ?? null) === 'competition_not_supported' ? null : $result;
+        return $this->nullIfUnsupported('yellows', $result);
     }
 
     /**
