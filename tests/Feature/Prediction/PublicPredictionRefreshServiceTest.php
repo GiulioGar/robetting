@@ -70,6 +70,7 @@ class PublicPredictionRefreshServiceTest extends TestCase
     {
         CandidateModelService::reset();
         PredictionEngineV1::reset();
+        PublicPredictionRefreshService::$uefaCandidateServiceFactory = null;
         $this->unfreezeTime();
         array_map('unlink', glob($this->tempDir . '/*'));
         rmdir($this->tempDir);
@@ -359,5 +360,94 @@ class PublicPredictionRefreshServiceTest extends TestCase
         $this->assertSame(1, Prediction::count());
         $this->assertSame(1, Prediction::where('match_id', $ok->id)->count());
         $this->assertSame(0, Prediction::where('match_id', $failing->id)->count());
+    }
+
+    // ---- Step 144: UEFA club competitions are public-prediction eligible (same Candidate47 profile as the match page) ----
+
+    private function createCompetitionMatch(string $slug, int $competitionId, string $kickoffAt, string $status = 'scheduled'): FootballMatch
+    {
+        $comp = new Competition(['name' => $slug, 'slug' => $slug, 'country_id' => $this->home->country_id]);
+        $comp->id = $competitionId;
+        $comp->exists = false;
+        $comp->save();
+        $season = Season::create(['competition_id' => $comp->id, 'name' => '2025/26', 'year_start' => 2025, 'year_end' => 2026]);
+
+        return FootballMatch::create([
+            'competition_id' => $comp->id, 'season_id' => $season->id, 'home_team_id' => $this->home->id, 'away_team_id' => $this->away->id,
+            'kickoff_at' => $kickoffAt, 'status' => $status,
+        ]);
+    }
+
+    private function useTestUefaProfile(bool $available = true): void
+    {
+        PublicPredictionRefreshService::$uefaCandidateServiceFactory = $available
+            ? fn () => new CandidateModelService(
+                $this->tempDir . '/' . self::ARTIFACT_FILE,
+                $this->tempDir . '/latent_strength_current.json',
+                $this->tempDir . '/structural_strength_current.json',
+            )
+            : fn () => null;
+    }
+
+    public function test_uefa_match_gets_a_public_latest_row_and_stays_idempotent_within_the_day(): void
+    {
+        $this->freezeAt('2026-06-01 08:00:00');
+        $match = $this->createCompetitionMatch('uefa-champions-league', 25, now()->addDays(2)->toIso8601String());
+        $this->mockPredictionService();
+        $this->writeSnapshots();
+        $this->useTestUefaProfile();
+
+        $this->runCommand()->expectsOutputToContain('created:        1')->assertExitCode(0);
+
+        $row = Prediction::where('match_id', $match->id)->first();
+        $this->assertNotNull($row);
+        $this->assertSame(Prediction::PURPOSE_PUBLIC_LATEST, $row->purpose);
+        $this->assertSame(self::MODEL_KEY, $row->model_key);
+        $this->assertTrue($row->generated_at->lt($row->kickoff_at));      // pre-match by construction
+
+        $this->freezeAt('2026-06-01 14:00:00');                          // same Rome day -> skipped, not rewritten
+        $this->runCommand()->expectsOutputToContain('skipped_today:  1');
+        $this->assertSame(1, Prediction::count());
+    }
+
+    public function test_uefa_profile_unavailable_creates_no_row_and_no_substitute(): void
+    {
+        $this->createCompetitionMatch('uefa-europa-league', 26, now()->addDays(2)->toIso8601String());
+        $this->mockPredictionService();
+        $this->writeSnapshots();
+        $this->useTestUefaProfile(false);
+
+        $this->runCommand()->expectsOutputToContain('unavailable:    1')->assertExitCode(0);
+
+        $this->assertSame(0, Prediction::count());
+    }
+
+    public function test_unsupported_competitions_and_past_uefa_kickoffs_are_not_eligible(): void
+    {
+        $nbi = $this->createCompetitionMatch('nb-i', 34, now()->addDays(2)->toIso8601String());
+        $this->mockPredictionService();
+        $this->writeSnapshots();
+        $this->useTestUefaProfile();
+
+        // NB I (or any non-supported competition) is never extended; a UEFA match whose kickoff already passed is skipped too.
+        $svc = app(PublicPredictionRefreshService::class);
+        $this->assertCount(0, $svc->findEligibleUefaMatches(CarbonImmutable::now('UTC'), 30 * 24));
+
+        $past = $this->createCompetitionMatch('uefa-conference-league', 27, now()->subHour()->toIso8601String());
+        $this->assertCount(0, $svc->findEligibleUefaMatches(CarbonImmutable::now('UTC'), 30 * 24));
+
+        $this->runCommand()->expectsOutputToContain('eligible:       0')->assertExitCode(0);
+        $this->assertSame(0, Prediction::count());
+        $this->assertNotNull($nbi);
+        $this->assertNotNull($past);
+    }
+
+    public function test_official_capture_eligibility_is_unchanged_and_still_excludes_uefa(): void
+    {
+        $this->createCompetitionMatch('uefa-champions-league', 25, now()->addDays(1)->toIso8601String());
+
+        $official = app(\App\Services\Prediction\OfficialPredictionCaptureService::class)->findEligibleMatches(CarbonImmutable::now('UTC'), 72);
+
+        $this->assertCount(0, $official);
     }
 }
