@@ -26,6 +26,12 @@ class ServeLocal extends Command
 
     protected $description = 'Start local dev environment: catch-up, calendar check, dev server + result refresh';
 
+    /** Step 134 — cadence of the periodic official predictions capture while the server runs (12h). */
+    public const OFFICIAL_CAPTURE_INTERVAL_SECONDS = 43200;
+
+    /** Unix time of the last official capture attempt (startup or periodic); null = none yet in this process. */
+    private ?int $lastOfficialCaptureAt = null;
+
     public function handle(
         ApiFootballResultRefreshService       $refreshService,
         ApiFootballFixtureSyncService         $fixtureService,
@@ -35,6 +41,8 @@ class ServeLocal extends Command
         ApiFootballInjurySyncService          $injuriesService,
     ): int {
         $this->runStartup($refreshService, $fixtureService, $statsService, $eventsService, $lineupsService, $injuriesService);
+        // The startup attempt (run or deliberately skipped) starts the 12h cadence: no retry storm after a failure.
+        $this->lastOfficialCaptureAt = time();
 
         if ($this->option('once')) {
             $this->runRefresh($refreshService);
@@ -87,6 +95,7 @@ class ServeLocal extends Command
             $this->runPendingEvents($eventsService);
             $this->runPendingInjuries($injuriesService);
             $this->runOddsSync();
+            $this->runPeriodicOfficialCapture();
         }
 
         return self::SUCCESS;
@@ -204,7 +213,7 @@ class ServeLocal extends Command
      * Returns true when the snapshot is current (or was just refreshed),
      * false when it is stale and could not be refreshed.
      */
-    private function ensureLatentSnapshotCurrent(): bool
+    protected function ensureLatentSnapshotCurrent(): bool
     {
         try {
             $path     = PredictionSnapshotsStatus::latentSnapshotPath();
@@ -265,6 +274,36 @@ class ServeLocal extends Command
         } catch (\Throwable $e) {
             $this->error('[learning] official results capture failed: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Step 134 — keeps the official capture going while `robetting:serve` stays up, instead of only at startup.
+     * Due only once OFFICIAL_CAPTURE_INTERVAL_SECONDS have elapsed since the previous attempt (startup or periodic);
+     * the timestamp is advanced BEFORE running, so a failure or a stale snapshot is retried at the next cadence, never
+     * on every loop tick. Same guard as startup (latent snapshot must be current); same command, same 72h window,
+     * same idempotency/safety margin (existing rows are never overwritten, no post-kickoff capture). The loop is
+     * single-threaded, so runs cannot overlap. No extra API call or sync is made for the capture.
+     *
+     * @return bool true when the capture command was invoked
+     */
+    public function runPeriodicOfficialCapture(?int $now = null): bool
+    {
+        $now ??= time();
+        if ($this->lastOfficialCaptureAt !== null
+            && $now - $this->lastOfficialCaptureAt < self::OFFICIAL_CAPTURE_INTERVAL_SECONDS) {
+            return false;
+        }
+        $this->lastOfficialCaptureAt = $now;
+
+        $this->info('[periodic] official predictions capture due...');
+        if (! $this->ensureLatentSnapshotCurrent()) {
+            $this->error('[periodic] official predictions capture SKIPPED — latent snapshot is not current (next try in 12h).');
+            return false;
+        }
+
+        $this->runOfficialPredictionsCapture();
+
+        return true;
     }
 
     private function runOfficialPredictionsCapture(): void
