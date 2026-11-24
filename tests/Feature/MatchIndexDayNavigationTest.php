@@ -207,7 +207,7 @@ class MatchIndexDayNavigationTest extends TestCase
             'purpose'              => Prediction::PURPOSE_PUBLIC_LATEST,
             'model_version'        => '1.0.0',
             'feature_set_version'  => 'core_v1',
-            'generated_at'         => now()->subMinute(),
+            'generated_at'         => $match->kickoff_at->copy()->subHour(),
             'kickoff_at'           => $match->kickoff_at,
             'lambda_home'          => 1.5,
             'lambda_away'          => 1.1,
@@ -290,13 +290,13 @@ class MatchIndexDayNavigationTest extends TestCase
     {
         $match = $this->match('2026-11-21 18:00:00');
         $this->predictionRow($match, [
-            'generated_at'      => now()->subHours(2),
+            'generated_at'      => $match->kickoff_at->copy()->subHours(3),
             'probability_home'  => 0.10,
             'probability_draw'  => 0.10,
             'probability_away'  => 0.80,
         ]);
         $this->predictionRow($match, [
-            'generated_at'      => now()->subMinute(), // freshest
+            'generated_at'      => $match->kickoff_at->copy()->subHour(), // freshest
             'probability_home'  => 0.70,
             'probability_draw'  => 0.20,
             'probability_away'  => 0.10,
@@ -307,5 +307,86 @@ class MatchIndexDayNavigationTest extends TestCase
         $response->assertOk();
         $response->assertSee('1 70%');
         $response->assertDontSee('1 10%');
+    }
+
+    // Step 143 — dashboard home
+
+    public function test_prediction_generated_after_kickoff_is_never_shown_as_prematch(): void
+    {
+        $match = $this->match('2026-11-21 18:00:00');
+        $this->predictionRow($match, ['generated_at' => $match->kickoff_at->copy()->addMinutes(5)]);
+
+        $response = $this->get(route('home', ['date' => '2026-11-21']));
+
+        $response->assertOk();
+        $response->assertDontSee('1 60%');
+        $response->assertSee('Previsione non disponibile');
+    }
+
+    public function test_live_match_shows_current_score_and_never_a_prediction(): void
+    {
+        $match = $this->match('2026-11-21 18:00:00', 'live');
+        $match->update(['current_home_score' => 2, 'current_away_score' => 0, 'live_minute' => 63, 'live_status' => '2H']);
+        $this->predictionRow($match);
+
+        $response = $this->get(route('home', ['date' => '2026-11-21']));
+
+        $response->assertOk();
+        $response->assertSee('Live');
+        $response->assertSee("63'", false);
+        $response->assertSee('2 - 0');
+        $response->assertDontSee('1 60%');
+        $response->assertDontSee('Previsione non disponibile');
+    }
+
+    public function test_groups_by_competition_in_chronological_order_with_logos_and_no_per_row_queries(): void
+    {
+        $country = Country::first();
+        $cup = Competition::create(['country_id' => $country->id, 'name' => 'Coppa Test', 'slug' => 'coppa-test', 'format' => 'cup', 'is_active' => true]);
+        $cupSeason = Season::create(['competition_id' => $cup->id, 'name' => '2026/27', 'year_start' => 2026, 'year_end' => 2027]);
+        $ds = \DB::table('data_sources')->insertGetId(['name' => 'API-Football', 'slug' => 'api-football', 'source_type' => 'api', 'is_active' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        \DB::table('team_external_ids')->insert(['team_id' => $this->home->id, 'data_source_id' => $ds, 'external_id' => '492', 'external_name' => 'Napoli', 'created_at' => now(), 'updated_at' => now()]);
+        \DB::table('competition_external_ids')->insert(['competition_id' => $this->comp->id, 'data_source_id' => $ds, 'external_id' => '135', 'external_name' => 'Serie A', 'created_at' => now(), 'updated_at' => now()]);
+
+        $late = $this->match('2026-11-21 20:45:00');
+        $early = FootballMatch::create(['competition_id' => $cup->id, 'season_id' => $cupSeason->id, 'home_team_id' => $this->away->id, 'away_team_id' => $this->home->id,
+            'kickoff_at' => Carbon::parse('2026-11-21 15:00:00', 'Europe/Rome')->utc(), 'status' => 'scheduled']);
+
+        \DB::enableQueryLog();
+        \DB::flushQueryLog();
+        $html = $this->get(route('home', ['date' => '2026-11-21']))->assertOk()->getContent();
+        $few = count(\DB::getQueryLog());
+
+        // Many more matches (and teams) on the same day must not add queries.
+        foreach (range(1, 6) as $i) {
+            $t = Team::create(['name' => "Extra {$i}", 'country_id' => $country->id]);
+            FootballMatch::create(['competition_id' => $this->comp->id, 'season_id' => $this->season->id, 'home_team_id' => $t->id, 'away_team_id' => $this->away->id,
+                'kickoff_at' => Carbon::parse("2026-11-21 1{$i}:00:00", 'Europe/Rome')->utc(), 'status' => 'scheduled']);
+        }
+        \DB::flushQueryLog();
+        $this->get(route('home', ['date' => '2026-11-21']))->assertOk();
+        $many = count(\DB::getQueryLog());
+        \DB::disableQueryLog();
+
+        $this->assertSame($few, $many, 'query count must not grow with the number of matches');
+        // groups ordered by their first kickoff: the cup (15:00) comes before Serie A (first match of the day is still the 20:45 one here)
+        $this->assertLessThan(strpos($html, 'data-competition="serie-a"'), strpos($html, 'data-competition="coppa-test"'));
+        $this->assertStringContainsString('https://media.api-sports.io/football/teams/492.png', $html);
+        $this->assertStringContainsString('https://media.api-sports.io/football/leagues/135.png', $html);
+        $this->assertStringContainsString(route('matches.show', $late), $html);
+        $this->assertStringContainsString(route('matches.show', $early), $html);
+    }
+
+    public function test_sidebar_has_tips_empty_state_and_empty_day_points_to_nearest_days(): void
+    {
+        $this->match('2026-11-25 18:00:00');
+
+        $response = $this->get(route('home', ['date' => '2026-11-22']));
+
+        $response->assertOk();
+        $response->assertSee('data-testid="home-tips"', false);
+        $response->assertSee('Nessun consiglio pubblicato al momento');
+        $response->assertSee('Nessuna partita in programma per questo giorno.');
+        $response->assertSee(route('home', ['date' => '2026-11-25']), false);
     }
 }

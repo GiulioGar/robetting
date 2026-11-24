@@ -97,7 +97,7 @@ class MatchController extends Controller
         $dayStartUtc = $date->copy()->utc();
         $nextDayStartUtc = $date->copy()->addDay()->utc();
 
-        $matches = FootballMatch::with(['competition:id,name', 'homeTeam:id,name', 'awayTeam:id,name'])
+        $matches = FootballMatch::with(['competition:id,name,slug', 'homeTeam:id,name', 'awayTeam:id,name'])
             ->where('kickoff_at', '>=', $dayStartUtc)
             ->where('kickoff_at', '<', $nextDayStartUtc)
             ->orderBy('kickoff_at')
@@ -110,21 +110,74 @@ class MatchController extends Controller
         // from ever needing to special-case a stale row left over from
         // before a match was played.
         $scheduledMatchIds = $matches->where('status', 'scheduled')->pluck('id');
-        $predictions = $this->publicPredictions($scheduledMatchIds);
+        // Step 143 — a stored preview only counts as pre-match when it was generated BEFORE the kickoff of that match
+        // (a row written after the kickoff, e.g. while the status still lags, is never shown as a pre-match probability).
+        $kickoffs = $matches->pluck('kickoff_at', 'id');
+        $predictions = $this->publicPredictions($scheduledMatchIds)->filter(
+            fn (Prediction $p) => $kickoffs->get($p->match_id) !== null && $p->generated_at !== null && $p->generated_at->lt($kickoffs->get($p->match_id))
+        );
 
         $matchesByCompetition = $matches->groupBy(fn (FootballMatch $m) => $m->competition->name);
 
         $today = Carbon::now(self::DISPLAY_TIMEZONE)->startOfDay();
 
+        // Empty day: point to the nearest days that DO have matches (two light queries, only in that case).
+        $nearestPrev = $nearestNext = null;
+        if ($matches->isEmpty()) {
+            $prev = FootballMatch::where('kickoff_at', '<', $dayStartUtc)->max('kickoff_at');
+            $next = FootballMatch::where('kickoff_at', '>=', $nextDayStartUtc)->min('kickoff_at');
+            $nearestPrev = $prev ? Carbon::parse($prev, 'UTC')->setTimezone(self::DISPLAY_TIMEZONE)->format('Y-m-d') : null;
+            $nearestNext = $next ? Carbon::parse($next, 'UTC')->setTimezone(self::DISPLAY_TIMEZONE)->format('Y-m-d') : null;
+        }
+
         return view('matches.index', [
             'date'       => $date,
             'matchesByCompetition' => $matchesByCompetition,
+            'logoIds'    => $this->logoIdsFor($matches),
+            'nearestPrev' => $nearestPrev,
+            'nearestNext' => $nearestNext,
             'predictions' => $predictions,
             'prevDate'   => $date->copy()->subDay()->format('Y-m-d'),
             'nextDate'   => $date->copy()->addDay()->format('Y-m-d'),
             'todayDate'  => $today->format('Y-m-d'),
             'isToday'    => $date->isSameDay($today),
         ]);
+    }
+
+    /**
+     * API-Football logo ids already stored in the *_external_ids tables, for every team and competition of the day, in ONE
+     * UNION query (no API call, no per-row lookup).
+     *
+     * @param  Collection<int, FootballMatch>  $matches
+     * @return array{teams: array<int, string>, competitions: array<int, string>}
+     */
+    private function logoIdsFor(Collection $matches): array
+    {
+        if ($matches->isEmpty()) {
+            return ['teams' => [], 'competitions' => []];
+        }
+
+        $teamIds = $matches->pluck('home_team_id')->merge($matches->pluck('away_team_id'))->unique()->values();
+        $competitionIds = $matches->pluck('competition_id')->unique()->values();
+
+        $rows = \DB::table('team_external_ids as t')
+            ->join('data_sources as d', 'd.id', '=', 't.data_source_id')
+            ->where('d.slug', 'api-football')
+            ->whereIn('t.team_id', $teamIds)
+            ->select(\DB::raw("'team' as kind"), 't.team_id as ref_id', 't.external_id')
+            ->unionAll(
+                \DB::table('competition_external_ids as c')
+                    ->join('data_sources as d2', 'd2.id', '=', 'c.data_source_id')
+                    ->where('d2.slug', 'api-football')
+                    ->whereIn('c.competition_id', $competitionIds)
+                    ->select(\DB::raw("'competition' as kind"), 'c.competition_id as ref_id', 'c.external_id')
+            )
+            ->get();
+
+        return [
+            'teams' => $rows->where('kind', 'team')->pluck('external_id', 'ref_id')->map(fn ($v) => (string) $v)->all(),
+            'competitions' => $rows->where('kind', 'competition')->pluck('external_id', 'ref_id')->map(fn ($v) => (string) $v)->all(),
+        ];
     }
 
     private function resolveRequestedDate(?string $dateParam): Carbon
