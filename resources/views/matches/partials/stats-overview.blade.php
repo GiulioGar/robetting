@@ -51,7 +51,7 @@
             $rows = $k === 'corner'
                 ? collect($an['over'])->map(fn ($p, $line) => ['over' => $p, 'under' => $an['under'][$line]])->all()
                 : $an['total_lines'];
-            $families[] = ['key' => $k, 'name' => $name, 'unit' => $unit, 'state' => 'ok', 'h' => $ovDec($an['mu_home']), 'a' => $ovDec($an['mu_away']), 't' => $ovDec($an['expected_total']), 'line' => $ovLine($rows), 'href' => '#fam-' . $k];
+            $families[] = ['key' => $k, 'name' => $name, 'unit' => $unit, 'state' => 'ok', 'h' => $ovDec($an['mu_home']), 'a' => $ovDec($an['mu_away']), 't' => $ovDec($an['expected_total']), 'line' => $ovLine($rows), 'href' => '#fam-' . $k, 'ext' => ($an['scope'] ?? null) === \App\Services\Prediction\StatFamilyScope::UEFA_EXTENDED];
         }
     }
 @endphp
@@ -61,7 +61,7 @@
     <p class="text-muted small mb-3">Medie attese e linea più equilibrata di ogni famiglia. Quote eque Robetting, non quote bookmaker.</p>
     @foreach($families as $f)
     <div class="rb-ov__row rb-ov__row--{{ $f['state'] }}" data-family="{{ $f['key'] }}" data-state="{{ $f['state'] }}">
-        <div class="rb-ov__name">{{ $f['name'] }}</div>
+        <div class="rb-ov__name">{{ $f['name'] }}@if($f['ext'] ?? false)<span class="d-block small fw-normal text-muted" data-testid="overview-extended-{{ $f['key'] }}">fuori campione (coppe)</span>@endif</div>
         @if($f['state'] === 'ok')
             <div class="rb-ov__exp"><span>Casa <b>{{ $f['h'] }}</b></span><span>Trasf. <b>{{ $f['a'] }}</b></span><span>Totale <b>{{ $f['t'] }}</b></span><small class="text-muted">{{ $f['unit'] }} attesi</small></div>
             <div class="rb-ov__line">@if($f['line'])<b>{{ $f['line']['label'] }}</b> · {{ $f['line']['p'] }} <small class="text-muted">q. equa {{ $f['line']['q'] }}</small>@else<span class="text-muted">–</span>@endif</div>

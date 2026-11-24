@@ -9,6 +9,9 @@
     $fq = fn (float $p) => \App\Support\FairOdds::fromProbability($p);
     $fqTxt = fn (float $p) => $fq($p) === null ? '–' : number_format($fq($p), 2, ',', '');
 @endphp
+@if(($scope ?? null) === \App\Services\Prediction\StatFamilyScope::UEFA_EXTENDED)
+<div class="small text-muted mb-2" data-testid="{{ $k }}-extended-note"><span class="badge text-bg-light border fw-normal">Fuori campione</span> Stima applicata alle coppe europee, fuori dal campione di addestramento (cinque campionati nazionali): affidabilità inferiore, da leggere con cautela.</div>
+@endif
 <div class="rb-fam mt-2" data-testid="{{ $k }}-expected">
     <div class="row g-2 text-center">
         <div class="col-4"><div class="rb-exp">{{ $logo('teams', $pl['logos']['home'] ?? null, $match->homeTeam->name, 'rb-mini') }}<div class="small text-muted rb-exp__n">{{ $match->homeTeam->name }}</div><div class="rb-exp__v" data-{{ $k }}="home">{{ $dec($muHome) }}</div><div class="small text-muted">{{ $label }}</div></div></div>

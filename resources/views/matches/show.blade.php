@@ -569,7 +569,7 @@
         <p class="text-muted small mb-0" data-testid="corner-unavailable">Dati insufficienti per l'analisi dei corner di questa partita.</p>
     @else
         @php $f = $ca['features']; @endphp
-        @include('matches.partials.market-summary', ['k' => 'corner', 'label' => 'corner attesi', 'muHome' => $ca['mu_home'], 'muAway' => $ca['mu_away'], 'muTotal' => $ca['expected_total'], 'dec' => $dec,
+        @include('matches.partials.market-summary', ['k' => 'corner', 'label' => 'corner attesi', 'muHome' => $ca['mu_home'], 'muAway' => $ca['mu_away'], 'muTotal' => $ca['expected_total'], 'dec' => $dec, 'scope' => $ca['scope'] ?? null,
             'rows' => collect($ca['over'])->map(fn ($p, $line) => ['over' => $p, 'under' => $ca['under'][$line]])->all()])
         <details class="rb-more mt-3" data-testid="corner-more"><summary>Tutte le linee e medie storiche</summary>
         <div class="row g-3 mt-1">
@@ -644,7 +644,7 @@
         <p class="text-muted small mb-0" data-testid="sot-unavailable">Dati insufficienti per l'analisi dei tiri in porta di questa partita.</p>
     @else
         @php $sf = $sa['features']; $sLimited = min((int) ($sf['h_n10'] ?? 0), (int) ($sf['a_n10'] ?? 0)) < 5; @endphp
-        @include('matches.partials.market-summary', ['k' => 'sot', 'label' => 'tiri in porta attesi', 'muHome' => $sa['mu_home'], 'muAway' => $sa['mu_away'], 'muTotal' => $sa['expected_total'], 'dec' => $sdec, 'rows' => $sa['total_lines']])
+        @include('matches.partials.market-summary', ['k' => 'sot', 'label' => 'tiri in porta attesi', 'muHome' => $sa['mu_home'], 'muAway' => $sa['mu_away'], 'muTotal' => $sa['expected_total'], 'dec' => $sdec, 'scope' => $sa['scope'] ?? null, 'rows' => $sa['total_lines']])
         <details class="rb-more mt-3" data-testid="sot-more"><summary>Tutte le linee e medie storiche</summary>
         <div class="row g-3 mt-1">
             <div class="col-12" data-testid="sot-total-over-under">
@@ -722,7 +722,7 @@
         <p class="text-muted small mb-0" data-testid="fouls-unavailable">Dati insufficienti per l'analisi dei falli di questa partita.</p>
     @else
         @php $fh = $fa['history']; $fLimited = min((int) $fh['home_team']['matches_10'], (int) $fh['away_team']['matches_10']) < 5; @endphp
-        @include('matches.partials.market-summary', ['k' => 'fouls', 'label' => 'falli attesi', 'muHome' => $fa['mu_home'], 'muAway' => $fa['mu_away'], 'muTotal' => $fa['expected_total'], 'dec' => $fdec, 'rows' => $fa['total_lines']])
+        @include('matches.partials.market-summary', ['k' => 'fouls', 'label' => 'falli attesi', 'muHome' => $fa['mu_home'], 'muAway' => $fa['mu_away'], 'muTotal' => $fa['expected_total'], 'dec' => $fdec, 'scope' => $fa['scope'] ?? null, 'rows' => $fa['total_lines']])
         <details class="rb-more mt-3" data-testid="fouls-more"><summary>Tutte le linee e medie storiche</summary>
         <div class="row g-3 mt-1">
             <div class="col-12" data-testid="fouls-total-over-under">
@@ -813,7 +813,7 @@
             $yExcluded = (int) ($yh['home_team']['excluded_10']['disputed'] ?? 0) + (int) ($yh['home_team']['excluded_10']['missing'] ?? 0)
                 + (int) ($yh['away_team']['excluded_10']['disputed'] ?? 0) + (int) ($yh['away_team']['excluded_10']['missing'] ?? 0);
         @endphp
-        @include('matches.partials.market-summary', ['k' => 'yellows', 'label' => 'gialli attesi', 'muHome' => $ya['mu_home'], 'muAway' => $ya['mu_away'], 'muTotal' => $ya['expected_total'], 'dec' => $ydec, 'rows' => $ya['total_lines']])
+        @include('matches.partials.market-summary', ['k' => 'yellows', 'label' => 'gialli attesi', 'muHome' => $ya['mu_home'], 'muAway' => $ya['mu_away'], 'muTotal' => $ya['expected_total'], 'dec' => $ydec, 'scope' => $ya['scope'] ?? null, 'rows' => $ya['total_lines']])
         <details class="rb-more mt-3" data-testid="yellows-more"><summary>Tutte le linee e medie storiche</summary>
         <div class="row g-3 mt-1">
             <div class="col-12" data-testid="yellows-total-over-under">

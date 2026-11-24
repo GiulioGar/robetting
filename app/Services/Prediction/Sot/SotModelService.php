@@ -31,7 +31,8 @@ class SotModelService
     public function predictForMatch(FootballMatch $match): array
     {
         $slug = (string) $match->competition?->slug;
-        if (! in_array($slug, array_values((array) config('api-football.core_leagues', [])), true)) {
+        $scope = \App\Services\Prediction\StatFamilyScope::resolve($slug);
+        if ($scope === null) {
             return ['available' => false, 'reason' => 'competition_not_supported'];
         }
         if ($match->kickoff_at === null) {
@@ -48,7 +49,7 @@ class SotModelService
             return ['available' => false, 'reason' => 'insufficient_sot_history', 'features' => $features];
         }
 
-        return $this->predictFromFeatures($features);
+        return \App\Services\Prediction\StatFamilyScope::tag($this->predictFromFeatures($features), $scope);
     }
 
     /**
