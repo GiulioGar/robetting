@@ -7,6 +7,7 @@ use App\Models\FootballMatch;
 use App\Models\MatchEvent;
 use App\Models\Player;
 use App\Services\Analytics\HeadToHeadCalculator;
+use App\Services\Analytics\LeagueStandingsCalculator;
 use App\Services\Analytics\UefaPhase;
 use App\Services\Analytics\PlayerRecentLoadCalculator;
 use App\Services\Analytics\TeamAgeProfileCalculator;
@@ -255,8 +256,70 @@ class MatchController extends Controller
         $data['yellowsAnalysis'] = $this->yellowsAnalysis($match, $matchViewMode);
 
         $data['formLevels'] = $this->formLevels($match);
+        $data['pageLayout'] = $this->pageLayoutData($match);
 
         return view('matches.show', $data);
+    }
+
+    /**
+     * Presentation-only data for the Match page layout: API-Football logo ids (already stored in the *_external_ids
+     * tables, no API call) and a compact league standings snapshot as of the match kickoff (finished matches only,
+     * LeagueStandingsCalculator as used by the competition page). Nothing here feeds any model or probability.
+     *
+     * @return array{logos: array{home: ?string, away: ?string, competition: ?string}, standings: ?array}
+     */
+    private function pageLayoutData(FootballMatch $match): array
+    {
+        // One UNION query for the three logo ids (teams + competition).
+        $externalIds = \DB::table('team_external_ids as t')
+            ->join('data_sources as d', 'd.id', '=', 't.data_source_id')
+            ->where('d.slug', 'api-football')
+            ->whereIn('t.team_id', [$match->home_team_id, $match->away_team_id])
+            ->select(\DB::raw("'team' as kind"), 't.team_id as ref_id', 't.external_id')
+            ->unionAll(
+                \DB::table('competition_external_ids as c')
+                    ->join('data_sources as d2', 'd2.id', '=', 'c.data_source_id')
+                    ->where('d2.slug', 'api-football')
+                    ->where('c.competition_id', $match->competition_id)
+                    ->select(\DB::raw("'competition' as kind"), 'c.competition_id as ref_id', 'c.external_id')
+            )
+            ->get();
+        $teamIds = $externalIds->where('kind', 'team')->pluck('external_id', 'ref_id');
+        $competitionExternal = $externalIds->firstWhere('kind', 'competition')?->external_id;
+
+        $standings = null;
+        if ($match->kickoff_at !== null && $match->competition?->format === 'league') {
+            // One joined query; plain objects expose the same fields LeagueStandingsCalculator reads (no Eloquent hydration).
+            $rows = \DB::table('matches as m')
+                ->join('teams as h', 'h.id', '=', 'm.home_team_id')
+                ->join('teams as a', 'a.id', '=', 'm.away_team_id')
+                ->where('m.competition_id', $match->competition_id)
+                ->where('m.season_id', $match->season_id)
+                ->where('m.status', 'finished')
+                ->where('m.kickoff_at', '<', $match->kickoff_at)
+                ->get(['m.home_team_id', 'm.away_team_id', 'm.status', 'm.home_score_ft', 'm.away_score_ft', 'h.name as home_name', 'a.name as away_name'])
+                ->map(function ($r) {
+                    $r->homeTeam = (object) ['name' => $r->home_name];
+                    $r->awayTeam = (object) ['name' => $r->away_name];
+
+                    return $r;
+                });
+            if ($rows->isNotEmpty()) {
+                $table = LeagueStandingsCalculator::calculate($rows);
+                $focus = [(int) $match->home_team_id, (int) $match->away_team_id];
+                $shown = array_values(array_filter($table, fn ($r) => $r['position'] <= 5 || in_array($r['team_id'], $focus, true)));
+                $standings = ['rows' => $shown, 'focus' => $focus, 'total' => count($table)];
+            }
+        }
+
+        return [
+            'logos' => [
+                'home'        => isset($teamIds[$match->home_team_id]) ? (string) $teamIds[$match->home_team_id] : null,
+                'away'        => isset($teamIds[$match->away_team_id]) ? (string) $teamIds[$match->away_team_id] : null,
+                'competition' => $competitionExternal !== null ? (string) $competitionExternal : null,
+            ],
+            'standings' => $standings,
+        ];
     }
 
     /**
@@ -283,6 +346,14 @@ class MatchController extends Controller
                 ->limit(TeamFormLevelCalculator::WINDOW)
                 ->get(['id', 'status', 'kickoff_at', 'home_team_id', 'away_team_id', 'home_score_ft', 'away_score_ft']);
             $levels[$side] = TeamFormLevelCalculator::calculate($recent, $teamId, $match->kickoff_at);
+            // Display only: V/N/P of the same last-5 matches (oldest -> newest), for the banner pills.
+            $levels[$side]['results'] = $recent->sortBy('kickoff_at')->values()->map(function ($m) use ($teamId) {
+                $isHome = (int) $m->home_team_id === $teamId;
+                $gf = $isHome ? $m->home_score_ft : $m->away_score_ft;
+                $ga = $isHome ? $m->away_score_ft : $m->home_score_ft;
+
+                return $gf > $ga ? 'V' : ($gf === $ga ? 'N' : 'P');
+            })->all();
         }
 
         return $levels;

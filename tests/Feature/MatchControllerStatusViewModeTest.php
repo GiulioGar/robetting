@@ -301,7 +301,8 @@ class MatchControllerStatusViewModeTest extends TestCase
         // the scheduled request run many more queries than the finished one,
         // which only fetches result/statistics/events/lineups.
         $this->assertLessThan($scheduledQueryCount, $finishedQueryCount);
-        $this->assertLessThan(15, $finishedQueryCount);
+        // Budget 15 -> 16 (Step 138): the page layout adds 2 light lookups (logo ids, standings snapshot) even when finished.
+        $this->assertLessThan(16, $finishedQueryCount);
     }
 
     // 4. other (awarded/abandoned): nessun errore, nessuna prediction, nessun
