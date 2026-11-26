@@ -77,3 +77,49 @@ php artisan robetting:import-national-leagues --league=<id> --season=2026 --step
 - Verifica di regressione dopo ogni blocco: copia del DB, baseline con e senza i dati nazionali, confronto identico:
   `BASELINE_SCALE=2 BASELINE_OUT=... DB_DATABASE=<copia> php artisan tinker --execute="include 'tools/scripts/prediction_baseline_snapshot.php';"` poi
   `php tools/scripts/prediction_baseline_snapshot.php compare A.json B.json`.
+
+## 7. Superfici pubbliche e cicli automatici (Step 152)
+
+Le 39 leghe sono dati descrittivi. Esclusioni esplicite (config `national_import.league_ids`, helper `MatchDataScope::nationalImportSlugs()`):
+home e navigazione dei giorni (`MatchController::index`), `ApiFootballResultRefreshService` (candidati del loop di serve), `ApiFootballFixtureSyncService::syncAllCompetitions`
+(refresh calendario di serve/admin), `PublicMatchPredictionService::predict` (nessun pronostico pubblico). Già fuori: statistiche pending/live, eventi, formazioni, quote,
+refresh delle previsioni pubbliche e cattura ufficiale (filtri per scope/slug). La NB I resta com'era.
+Le pagine /matches/{id}, /teams/{id}, /competitions/{slug} restano raggiungibili da URL diretto (uso descrittivo).
+
+## 8. Primo blocco: comandi PowerShell
+
+Da una finestra PowerShell separata, dalla radice del progetto. Blocco 1 = Eredivisie (88), Scozia (179), Norvegia (103), Grecia (197), Cechia (345), stagioni 2025 e 2026.
+
+```powershell
+cd C:\xampp\htdocs\robetting
+$L = 88,179,103,197,345
+# 1) preventivo: nessuna chiamata (atteso: 119 chiamate = 20 onboarding + 99 batch)
+py -3 tools/scripts/national_batch_acquire.py plan --leagues $L --seasons 2025 2026
+# 2) backup (una volta per blocco) e, la prima volta, prova di ripristino in un DB temporaneo
+$bk = "storage\app\imports\uefa_census\backups\pre_block1.sql"
+& "C:\xampp\mysql\bin\mysqldump.exe" -u root --single-transaction --routines --default-character-set=utf8mb4 --result-file=$bk robetting
+# 3) acquisizione: tetto 300/giorno, riserva quota 2000, riprendibile (rilanciare lo stesso comando)
+py -3 tools/scripts/national_batch_acquire.py acquire --leagues $L --seasons 2025 2026 --execute --max-calls 300 --reserve 2000
+# 4) dry-run di import per ogni lega-stagione (transazione annullata, nessuna scrittura)
+foreach ($l in $L) { foreach ($s in 2025,2026) { php artisan robetting:import-national-leagues --league=$l --season=$s --steps=structure,stats,events,lineups,players } }
+# 5) import reale (doppia chiave)
+$env:API_FOOTBALL_NATIONAL_IMPORT_ALLOW_EXECUTE = 'true'
+foreach ($l in $L) { foreach ($s in 2025,2026) { php artisan robetting:import-national-leagues --league=$l --season=$s --steps=structure,stats,events,lineups,players --execute } }
+Remove-Item Env:API_FOOTBALL_NATIONAL_IMPORT_ALLOW_EXECUTE
+# 6) conteggi di controllo
+& "C:\xampp\mysql\bin\mysql.exe" -u root robetting -e "select c.slug, s.year_start, count(*) matches, sum(m.status='finished') finished, sum(ms.match_id is not null) with_stats from matches m join competitions c on c.id=m.competition_id join seasons s on s.id=m.season_id left join match_statistics ms on ms.match_id=m.id where c.slug in ('netherlands-eredivisie','scotland-premiership','norway-eliteserien','greece-super-league-1','czech-republic-czech-liga') group by c.slug, s.year_start order by 1,2"
+# 7) consumo API reale: righe del log
+(Get-Content storage\app\imports\uefa_census\calls.jsonl | Measure-Object -Line).Lines
+```
+
+Nota: `php` deve essere il PHP 8.4 (`C:\xampp\php84\php.exe`); su questa macchina `php` nel PATH è il 7.4: usare il percorso completo o un alias.
+Resume: dopo un arresto (tetto, quota, errore) rilanciare il punto 3; il checkpoint (`replay\checkpoint.json`) salta ciò che è già acquisito.
+Seconda esecuzione dell'import = nessuna riga aggiunta (idempotente). Per la regressione sui modelli vedi la sezione Isolamento.
+
+### Criteri di arresto
+
+- `acquire` stampa `ABORTED`: leggere il motivo (tetto 300, quota < 2000, HTTP 401/403/429, rete). Non aumentare il tetto per forzare.
+- Nel dry-run, `validation:` con `issues` diverse da vuoto (team_mismatch, unknown_fixture, stats_invalid_value) o `finished_without_detail` > 0 senza spiegazione: non eseguire quella lega.
+- Dry-run con `fixtures.skipped` > 0 o `teams.created` anomalo: controllare prima il report in `import_reports\`.
+- Qualsiasi differenza nella baseline (`prediction_baseline_snapshot.php compare`) dopo il blocco: fermarsi, non estendere.
+- Un errore "Allowed memory size" va segnalato (lega-stagione eccezionalmente grande): il comando alza già il limite a 1 GB.
