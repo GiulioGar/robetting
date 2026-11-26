@@ -174,6 +174,17 @@ class ImportNationalLeaguesTest extends TestCase
         $this->assertSame(1, $w['finished_without_detail'], 'finished fixture 9001 has no detail in this run');
     }
 
+    public function test_batch_substitution_counters_are_rebuilt_per_team_like_the_single_endpoint(): void
+    {
+        $ev = fn (int $team, string $type, string $detail) => ['type' => $type, 'detail' => $detail, 'team' => ['id' => $team]];
+        $out = ReplayApiFootballClient::normalizeSubstitutions([
+            $ev(10, 'subst', 'Substitution 11'), $ev(20, 'subst', 'Substitution 12'), $ev(10, 'Goal', 'Normal Goal'),
+            $ev(10, 'subst', 'Substitution 15'), $ev(20, 'subst', 'Substitution 16'), $ev(10, 'subst', 'Substitution 17'),
+        ]);
+
+        $this->assertSame(['Substitution 1', 'Substitution 1', 'Normal Goal', 'Substitution 2', 'Substitution 2', 'Substitution 3'], array_column($out, 'detail'));
+    }
+
     public function test_replay_client_never_goes_online_and_rejects_unknown_fixtures(): void
     {
         $client = new ReplayApiFootballClient($this->leagueBody(), $this->teamsBody(), $this->fixturesBody(), []);

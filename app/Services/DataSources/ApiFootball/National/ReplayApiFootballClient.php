@@ -59,10 +59,37 @@ class ReplayApiFootballClient extends ApiFootballClient
                 throw new ApiFootballException("replay: no acquired data for fixture {$id}");
             }
 
-            return $this->wrap($this->itemsByFixture[$id][self::ITEM_KEY[$endpoint]] ?? []);
+            $rows = $this->itemsByFixture[$id][self::ITEM_KEY[$endpoint]] ?? [];
+
+            return $this->wrap($endpoint === 'fixtures/events' ? self::normalizeSubstitutions($rows) : $rows);
         }
 
         throw new ApiFootballException("replay: endpoint '{$endpoint}' is not available offline");
+    }
+
+    /**
+     * Step 151 - the substitution counter in `detail` ("Substitution N") is only correct on the single /fixtures/events endpoint
+     * (N = the team's own substitution number). Inside a /fixtures?ids= batch it keeps counting across the fixtures of the request
+     * (seen up to "Substitution 34"), which would corrupt stored details and the idempotency key (the key contains the detail) and
+     * make a later single-endpoint sync duplicate every substitution. Rebuild the per-team counter in event order, which reproduces
+     * the single endpoint exactly (verified on real fixtures, see national_batch_acquire.py verify).
+     *
+     * @param  array<int,array<string,mixed>>  $events
+     * @return array<int,array<string,mixed>>
+     */
+    public static function normalizeSubstitutions(array $events): array
+    {
+        $count = [];
+        foreach ($events as $i => $e) {
+            if (($e['type'] ?? '') !== 'subst') {
+                continue;
+            }
+            $team = (int) ($e['team']['id'] ?? 0);
+            $count[$team] = ($count[$team] ?? 0) + 1;
+            $events[$i]['detail'] = 'Substitution ' . $count[$team];
+        }
+
+        return $events;
     }
 
     /** @param array<int,mixed> $response */

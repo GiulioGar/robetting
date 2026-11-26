@@ -89,7 +89,8 @@ class TeamAbsenceImpactCalculator
      *     absence_stats_coverage_percentage: float|null,
      * }
      */
-    public static function calculateForMatch(FootballMatch $targetMatch, int $teamId): array
+    /** @param bool $forModel true from PreMatchFeatureAggregator: the national-league batch import is excluded from model inputs (Step 151); the match page keeps it. */
+    public static function calculateForMatch(FootballMatch $targetMatch, int $teamId, bool $forModel = false): array
     {
         if ($targetMatch->kickoff_at === null) {
             return self::emptyResult();
@@ -120,7 +121,8 @@ class TeamAbsenceImpactCalculator
         $absentPlayerIdSet  = array_flip($absentPlayerIds); // O(1) membership test
 
         // ── Q3: definitive matches for this team strictly before target ────────
-        $prevMatches = FootballMatch::whereIn('status', self::DEFINITIVE_STATUSES)
+        $prevMatches = FootballMatch::when($forModel, fn ($q) => $q->notNationalImport())
+            ->whereIn('status', self::DEFINITIVE_STATUSES)
             ->where('kickoff_at', '<', $targetKickoff)
             ->where(function ($q) use ($teamId) {
                 $q->where('home_team_id', $teamId)->orWhere('away_team_id', $teamId);

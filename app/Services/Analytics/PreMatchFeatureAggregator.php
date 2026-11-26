@@ -250,8 +250,8 @@ class PreMatchFeatureAggregator
 
         // E5: Absence, starter continuity, age profile — each calculator queries
         //     internally with its own double guard (query-level + timestamp check).
-        $homeAbsence    = TeamAbsenceImpactCalculator::calculateForMatch($match, (int) $match->home_team_id);
-        $awayAbsence    = TeamAbsenceImpactCalculator::calculateForMatch($match, (int) $match->away_team_id);
+        $homeAbsence    = TeamAbsenceImpactCalculator::calculateForMatch($match, (int) $match->home_team_id, true);
+        $awayAbsence    = TeamAbsenceImpactCalculator::calculateForMatch($match, (int) $match->away_team_id, true);
         $homeContinuity = TeamStarterContinuityCalculator::forModelFeatures(TeamStarterContinuityCalculator::calculateForMatch($match, (int) $match->home_team_id, true));
         $awayContinuity = TeamStarterContinuityCalculator::forModelFeatures(TeamStarterContinuityCalculator::calculateForMatch($match, (int) $match->away_team_id, true));
         $homeAge        = TeamAgeProfileCalculator::calculateForMatch($match, (int) $match->home_team_id, true);

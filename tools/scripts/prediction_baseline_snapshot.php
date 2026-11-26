@@ -26,13 +26,14 @@ if (($argv[1] ?? null) === 'compare') {
     $b = json_decode(file_get_contents($argv[3]), true)['matches'];
     $diff = [];
     foreach ($a as $id => $row) {
-        foreach (['goal', 'corner', 'sot', 'fouls', 'yellows'] as $fam) {
+        foreach (['goal', 'corner', 'sot', 'fouls', 'yellows', 'features'] as $fam) {
             if (($row[$fam]['sha1'] ?? null) !== ($b[$id][$fam]['sha1'] ?? 'missing')) {
-                $diff[] = "$id/$fam";
+                $keys = $fam === 'features' ? array_keys(array_filter(($row[$fam]['data'] ?? []) + ($b[$id][$fam]['data'] ?? []), fn ($v, $k) => ($row[$fam]['data'][$k] ?? null) !== ($b[$id][$fam]['data'][$k] ?? null), ARRAY_FILTER_USE_BOTH)) : [];
+                $diff[] = "$id/$fam" . ($keys ? ' [' . implode(',', array_slice($keys, 0, 6)) . ']' : '');
             }
         }
     }
-    echo json_encode(['matches' => count($a), 'families_compared' => count($a) * 5, 'different' => $diff], JSON_PRETTY_PRINT), "\n";
+    echo json_encode(['matches' => count($a), 'families_compared' => count($a) * 6, 'different' => $diff], JSON_PRETTY_PRINT), "\n";
 
     return;
 }
@@ -65,10 +66,19 @@ $uefa = FootballMatch::with(['competition', 'homeTeam:id,name', 'awayTeam:id,nam
     ->orderBy('kickoff_at')->orderBy('id');
 $involving = fn (array $ids) => (clone $uefa)->where(fn ($q) => $q->whereIn('home_team_id', $ids)->orWhereIn('away_team_id', $ids));
 
+// Step 151 sample: Belgian teams (upcoming + historical), other national leagues (upcoming + historical, incl. thin-history teams),
+// and the five core leagues (must never move). BASELINE_SCALE=2 widens it (~56 matches).
+$k = (int) (getenv('BASELINE_SCALE') ?: 1);
+$core = FootballMatch::with(['competition', 'homeTeam:id,name', 'awayTeam:id,name'])
+    ->whereHas('competition', fn ($q) => $q->whereIn('slug', ['serie-a', 'premier-league', 'la-liga', 'bundesliga', 'ligue-1']))
+    ->orderBy('kickoff_at')->orderBy('id');
 $sample = collect()
-    ->merge($involving($pilot)->where('status', 'scheduled')->limit(6)->get())
-    ->merge($involving($pilot)->where('status', 'finished')->limit(4)->get())
-    ->merge($involving($other)->where('status', 'scheduled')->limit(6)->get())
+    ->merge($involving($pilot)->where('status', 'scheduled')->limit(6 * $k)->get())
+    ->merge($involving($pilot)->where('status', 'finished')->orderByDesc('kickoff_at')->limit(4 * $k)->get())
+    ->merge($involving($other)->where('status', 'scheduled')->limit(6 * $k)->get())
+    ->merge($involving($other)->where('status', 'finished')->orderByDesc('kickoff_at')->limit(3 * $k)->get())
+    ->merge((clone $core)->where('status', 'scheduled')->where('kickoff_at', '>', now())->limit(3 * $k)->get())
+    ->merge((clone $core)->where('status', 'finished')->orderByDesc('kickoff_at')->limit(2 * $k)->get())
     ->unique('id')->values();
 
 $goalSvc = app(PublicMatchPredictionService::class);
@@ -78,6 +88,15 @@ foreach ($sample as $m) {
         'label' => "{$m->homeTeam->name} - {$m->awayTeam->name}", 'competition' => $m->competition->slug, 'status' => $m->status,
         'pilot_team_involved' => in_array($m->home_team_id, $pilot) || in_array($m->away_team_id, $pilot),
     ];
+    try {
+        $flat = \App\Services\Analytics\PreMatchFeatureAggregator::flatten(\App\Services\Analytics\PreMatchFeatureAggregator::aggregate(
+            $m, null, \App\Services\Analytics\PreMatchFeatureAggregator::RECENT_WINDOW_TEAM_HISTORY, \App\Services\Analytics\PreMatchFeatureAggregator::ELO_MODE_EXTENDED));
+        unset($flat['metadata_generated_at']);
+        ksort($flat);
+        $row['features'] = $pack($round($flat));
+    } catch (Throwable $e) {
+        $row['features'] = $pack(['error' => get_class($e)]);
+    }
     $row['goal'] = $pack($round($m->status === 'scheduled' ? ($goalSvc->predict($m, true) ?? ['available' => false]) : ['not_applicable' => 'not scheduled']));
     $row['corner'] = $pack($round((new CornerModelService())->predictForMatch($m)));
     $row['sot'] = $pack($round((new SotModelService())->predictForMatch($m)));

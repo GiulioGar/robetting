@@ -79,10 +79,10 @@ class Api:
         h = hashlib.sha1((path + json.dumps(sorted(params.items()))).encode()).hexdigest()[:16]
         return self.cache / (path.strip("/").replace("/", "_") + "_" + h + ".json")
 
-    def get(self, path, params):
-        """Returns the decoded JSON body, or None when the call is only planned (dry run)."""
+    def get(self, path, params, fresh=False):
+        """Returns the decoded JSON body, or None when the call is only planned (dry run). fresh=True ignores the cached copy."""
         cp = self._path(path, params)
-        if cp.exists():
+        if cp.exists() and not fresh:
             return json.loads(cp.read_text(encoding="utf-8"))["body"]
         if not self.execute:
             self.planned += 1

@@ -18,6 +18,8 @@ Safety (same Api class as uefa_domestic_census.py): DRY-RUN by default (`plan` n
 Steps:
   plan     calls needed for the selection, split in onboarding (leagues+teams+fixtures list) and batches; no HTTP
   acquire  fetch what is missing (resumable); stops cleanly on the call cap / quota reserve / HTTP 401-403-429
+  verify   batch vs single endpoints for a few fixtures (events / lineups / players; statistics were checked in Step 148):
+           3 calls per fixture, cached, hard-capped by --max-calls; writes verify_report.json
   derive   NO HTTP: builds leagues.json / teams.json from responses already in the cache (marked "derived": true) so the Laravel
            dry-run can be rehearsed offline. Never use derived files for the real import (teams.json lacks country/founded).
 
@@ -80,8 +82,10 @@ def finished_ids(fixtures_body):
     return sorted(x["fixture"]["id"] for x in fixtures_body["response"] if x["fixture"]["status"]["short"] in base.FINISHED)
 
 
-def fixtures_body(api, lid, y, rdir):
+def fixtures_body(api, lid, y, rdir, fresh=False):
     f = rdir / "fixtures.json"
+    if fresh:
+        return api.get("/fixtures", {"league": lid, "season": y}, fresh=True)  # 1 call: picks up newly scheduled / finished fixtures
     if f.exists():
         return json.loads(f.read_text(encoding="utf-8"))
     return api.get("/fixtures", {"league": lid, "season": y})  # same params as the census step -> cache hit
@@ -129,10 +133,10 @@ def acquire(a, api):
                 body = api.get(path, params)
                 if body is not None:
                     (rdir / name).write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
-        body = fixtures_body(api, lid, y, rdir)
+        body = fixtures_body(api, lid, y, rdir, fresh=a.refresh_fixtures)
         if body is None:
             continue
-        if not (rdir / "fixtures.json").exists():
+        if a.refresh_fixtures or not (rdir / "fixtures.json").exists():
             (rdir / "fixtures.json").write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
         st = ck.setdefault(key, {"acquired_ids": [], "missing_ids": [], "batches": 0})
         if not wants_batches(m, a.details):
@@ -155,6 +159,51 @@ def acquire(a, api):
             save_ckpt(d, ck)  # after EVERY batch: a stop at any point loses nothing
         save_ckpt(d, ck)
     print("acquire finished")
+
+
+def canon(v):
+    """Order-insensitive canonical form of an API list (events / lineups / players)."""
+    return sorted(json.dumps(x, sort_keys=True, ensure_ascii=False) for x in v)
+
+
+def renumber_subs(events):
+    """Same rule as ReplayApiFootballClient::normalizeSubstitutions (the batch counter 'Substitution N' keeps counting across fixtures)."""
+    n, out = {}, []
+    for e in events:
+        e = dict(e)
+        if e.get("type") == "subst":
+            t = e["team"]["id"]
+            n[t] = n.get(t, 0) + 1
+            e["detail"] = f"Substitution {n[t]}"
+        out.append(e)
+    return out
+
+
+def verify(a, api):
+    d = Path(a.out_dir)
+    manifest = load_manifest(d)
+    report = []
+    for lid, y, m in selection(a, manifest):
+        rdir = d / "replay" / f"{lid}_{y}"
+        items = {}
+        for f in sorted((rdir / "batches").glob("batch_*.json")):
+            for it in json.loads(f.read_text(encoding="utf-8"))["body"]["response"]:
+                items[it["fixture"]["id"]] = it
+        # prefer fixtures that have players + events + lineups in the batch
+        ids = [i for i, it in items.items() if it.get("players") and it.get("events") and it.get("lineups")][: a.singles]
+        for fid in ids:
+            row = {"league": lid, "season": y, "fixture": fid}
+            for ep, key in (("/fixtures/events", "events"), ("/fixtures/lineups", "lineups"), ("/fixtures/players", "players")):
+                body = api.get(ep, {"fixture": fid})
+                if body is None:
+                    continue
+                single = body["response"]
+                row[key] = {"equal": canon(single) == canon(items[fid][key]), "single_n": len(single), "batch_n": len(items[fid][key])}
+                if key == "events":
+                    row[key]["equal_after_substitution_renumbering"] = canon(single) == canon(renumber_subs(items[fid][key]))
+            report.append(row)
+    (d / "verify_report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    print(json.dumps(report))
 
 
 def derive(a, api):
@@ -195,7 +244,7 @@ def derive(a, api):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices=["plan", "acquire", "derive"])
+    p.add_argument("step", choices=["plan", "acquire", "derive", "verify"])
     p.add_argument("--execute", action="store_true", help="really call the API (default: dry run)")
     p.add_argument("--max-calls", type=int, default=0, help="cap on real HTTP requests of this run (default 0)")
     p.add_argument("--reserve", type=int, default=2000, help="stop if the daily remaining quota drops below this")
@@ -204,13 +253,15 @@ def main():
     p.add_argument("--leagues", type=int, nargs="*", help="restrict to these API league ids")
     p.add_argument("--seasons", type=int, nargs="+", default=[2025, 2026])
     p.add_argument("--details", choices=["stats", "all"], default="stats", help="stats = batches only where statistics are covered")
+    p.add_argument("--refresh-fixtures", action="store_true", help="acquire: re-download the fixture list (1 call per league-season) - for leagues with a partial calendar")
+    p.add_argument("--singles", type=int, default=2, help="verify: fixtures to compare")
     p.add_argument("--batch-size", type=int, default=BATCH)
     a = p.parse_args()
     if not 1 <= a.batch_size <= BATCH:
         p.error("batch size must be 1..20")
     api = base.Api(a)
     try:
-        {"plan": plan, "acquire": acquire, "derive": derive}[a.step](a, api)
+        {"plan": plan, "acquire": acquire, "derive": derive, "verify": verify}[a.step](a, api)
     except base.Abort as e:
         print("ABORTED (progress is checkpointed):", e)
     print(f"[{'EXECUTE' if a.execute else 'DRY-RUN'}] real_calls={api.calls} planned_uncached_calls={api.planned} remaining_day={api.remaining_day}")
