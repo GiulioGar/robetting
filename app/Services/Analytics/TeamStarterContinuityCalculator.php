@@ -62,7 +62,8 @@ class TeamStarterContinuityCalculator
      *     lineup_coverage_percentage:        float|null,
      * }
      */
-    public static function calculateForMatch(FootballMatch $targetMatch, int $teamId): array
+    /** @param bool $forModel true from PreMatchFeatureAggregator: the national-league batch import is excluded from model inputs (Step 150); the match page keeps it. */
+    public static function calculateForMatch(FootballMatch $targetMatch, int $teamId, bool $forModel = false): array
     {
         if ($targetMatch->kickoff_at === null) {
             return self::emptyResult();
@@ -72,7 +73,8 @@ class TeamStarterContinuityCalculator
         $targetTs      = $targetKickoff->getTimestamp();
 
         // ── Q1: definitive matches for this team strictly before target ────────
-        $prevMatches = FootballMatch::whereIn('status', self::DEFINITIVE_STATUSES)
+        $prevMatches = FootballMatch::when($forModel, fn ($q) => $q->notNationalImport())
+            ->whereIn('status', self::DEFINITIVE_STATUSES)
             ->where('kickoff_at', '<', $targetKickoff)
             ->where(function ($q) use ($teamId) {
                 $q->where('home_team_id', $teamId)->orWhere('away_team_id', $teamId);

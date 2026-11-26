@@ -50,6 +50,10 @@ class ImportNationalLeagues extends Command
 
     public function handle(): int
     {
+        // A full league-season of batch items (events + lineups + players) decodes to ~0.4-0.5 MB per fixture: 380 fixtures exceed the
+        // default 128 MB CLI limit (found in the Step 150 pilot). One league-season is processed per run, so this stays bounded.
+        ini_set('memory_limit', '1024M');
+
         $leagueId = (int) $this->option('league');
         $season   = (int) $this->option('season');
         $execute  = (bool) $this->option('execute');

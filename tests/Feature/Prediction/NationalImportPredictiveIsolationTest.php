@@ -9,7 +9,10 @@ use App\Models\FootballMatch;
 use App\Models\MatchStatistic;
 use App\Models\Season;
 use App\Models\Team;
+use App\Services\Analytics\PreMatchFeatureAggregator;
+use App\Services\Analytics\TeamAgeProfileCalculator;
 use App\Services\Analytics\TeamEloCalculator;
+use App\Services\Analytics\TeamStarterContinuityCalculator;
 use App\Services\Prediction\Corner\CornerFeatureBuilder;
 use App\Services\Prediction\Fouls\FoulsFeatureBuilder;
 use App\Services\Prediction\Sot\SotFeatureBuilder;
@@ -145,5 +148,36 @@ class NationalImportPredictiveIsolationTest extends TestCase
         $this->played('2026-09-20 18:00:00', $this->a, $this->c, $this->national, $this->natSeason, 1);
 
         $this->assertNotEquals($before, CornerFeatureBuilder::forMatch($target), 'with the league unlisted the scope is not excluded (proves the rule is explicit)');
+    }
+
+    public function test_goal_inputs_schedule_history_recent_all_window_and_lineup_features_ignore_the_national_import(): void
+    {
+        $this->seedUefaHistory();
+        $target = $this->target();
+        $nat = $this->played('2026-09-25 18:00:00', $this->a, $this->c, $this->national, $this->natSeason, 1);
+        $nbSeason = Season::create(['competition_id' => $this->nbI->id, 'name' => '2026/27', 'year_start' => 2026, 'year_end' => 2027]);
+        $nb = $this->played('2026-09-26 18:00:00', $this->a, $this->c, $this->nbI, $nbSeason, 2);
+
+        $private = function (string $method) use ($target) {
+            $r = new \ReflectionMethod(PreMatchFeatureAggregator::class, $method);
+            $r->setAccessible(true);
+
+            return $r->invoke(null, $target, $this->a->id)->pluck('id')->all();
+        };
+
+        foreach (['loadScheduleHistory', 'loadAllDefinitiveBefore'] as $method) {
+            $ids = $private($method);
+            $this->assertNotContains($nat->id, $ids, "$method must not see the national import");
+            $this->assertContains($nb->id, $ids, "$method keeps Hungary NB I exactly as before");
+        }
+
+        // lineup-based model features (core_continuity_*, core_age_profile_*): excluded for the model, kept for the match page
+        $playerId = \DB::table('players')->insertGetId(['name' => 'P', 'created_at' => now(), 'updated_at' => now()]);
+        foreach (FootballMatch::where("home_team_id", $this->a->id)->orWhere("away_team_id", $this->a->id)->pluck("id") as $mid) {
+            \DB::table('match_player_statistics')->insert(['match_id' => $mid, 'player_id' => $playerId, 'team_id' => $this->a->id, 'data_source_id' => $this->ds->id, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $forModel = TeamStarterContinuityCalculator::calculateForMatch($target, $this->a->id, true)['matches_considered'];
+        $forPage  = TeamStarterContinuityCalculator::calculateForMatch($target, $this->a->id)['matches_considered'];
+        $this->assertSame($forPage - 1, $forModel, 'exactly the national-import match is dropped for the model (NB I stays)');
     }
 }

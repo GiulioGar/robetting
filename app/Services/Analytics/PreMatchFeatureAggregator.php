@@ -252,10 +252,10 @@ class PreMatchFeatureAggregator
         //     internally with its own double guard (query-level + timestamp check).
         $homeAbsence    = TeamAbsenceImpactCalculator::calculateForMatch($match, (int) $match->home_team_id);
         $awayAbsence    = TeamAbsenceImpactCalculator::calculateForMatch($match, (int) $match->away_team_id);
-        $homeContinuity = TeamStarterContinuityCalculator::forModelFeatures(TeamStarterContinuityCalculator::calculateForMatch($match, (int) $match->home_team_id));
-        $awayContinuity = TeamStarterContinuityCalculator::forModelFeatures(TeamStarterContinuityCalculator::calculateForMatch($match, (int) $match->away_team_id));
-        $homeAge        = TeamAgeProfileCalculator::calculateForMatch($match, (int) $match->home_team_id);
-        $awayAge        = TeamAgeProfileCalculator::calculateForMatch($match, (int) $match->away_team_id);
+        $homeContinuity = TeamStarterContinuityCalculator::forModelFeatures(TeamStarterContinuityCalculator::calculateForMatch($match, (int) $match->home_team_id, true));
+        $awayContinuity = TeamStarterContinuityCalculator::forModelFeatures(TeamStarterContinuityCalculator::calculateForMatch($match, (int) $match->away_team_id, true));
+        $homeAge        = TeamAgeProfileCalculator::calculateForMatch($match, (int) $match->home_team_id, true);
+        $awayAge        = TeamAgeProfileCalculator::calculateForMatch($match, (int) $match->away_team_id, true);
 
         // E11: League context (home_win_rate, draw_rate, avg_goals, etc.).
         $leagueContext = CompetitionStatisticsCalculator::calculateLeagueContext($leagueMatches, $leagueStats);
@@ -519,7 +519,8 @@ class PreMatchFeatureAggregator
      */
     private static function loadAllDefinitiveBefore(FootballMatch $match, int $teamId): Collection
     {
-        return FootballMatch::where('status', 'finished')
+        // Step 150: same exclusion as the schedule history (keeps the RECENT_ALL experiment inputs unchanged).
+        return FootballMatch::notNationalImport()->where('status', 'finished')
             ->whereNotNull('home_score_ft')
             ->whereNotNull('away_score_ft')
             ->where('kickoff_at', '<', $match->kickoff_at)
@@ -539,7 +540,9 @@ class PreMatchFeatureAggregator
         // Schedule describes the real calendar: official concluded matches of ANY competition count, results-only
         // ones (config results_only_competitions) included. They stay excluded from Elo, Team History and the model's
         // other inputs. No training row changes: results-only clubs never play in the 5 core leagues.
-        return FootballMatch::whereIn('status', ['finished', 'awarded', 'walkover'])
+        // Step 150: the 39 national leagues of the batch import (api-football.national_import.league_ids) are NOT part of this
+        // calendar yet - the pilot showed that counting them moves GOAL (rest days / congestion). Hungary NB I is unchanged.
+        return FootballMatch::notNationalImport()->whereIn('status', ['finished', 'awarded', 'walkover'])
             ->where('kickoff_at', '<', $match->kickoff_at)
             ->where(function ($q) use ($teamId): void {
                 $q->where('home_team_id', $teamId)->orWhere('away_team_id', $teamId);
