@@ -123,3 +123,13 @@ Seconda esecuzione dell'import = nessuna riga aggiunta (idempotente). Per la reg
 - Dry-run con `fixtures.skipped` > 0 o `teams.created` anomalo: controllare prima il report in `import_reports\`.
 - Qualsiasi differenza nella baseline (`prediction_baseline_snapshot.php compare`) dopo il blocco: fermarsi, non estendere.
 - Un errore "Allowed memory size" va segnalato (lega-stagione eccezionalmente grande): il comando alza già il limite a 1 GB.
+
+## 9. Regressione automatica dopo ogni blocco (Step 153)
+
+```powershell
+C:\xampp\php84\php.exe artisan robetting:verify-national-isolation --leagues=88,179,103,197,345 --scale=1
+```
+Copia isolata del DB (`robetting_iso_<id>`), baseline (GOAL, CORNER, SoT, FALLI, GIALLI + feature GOAL) con e senza i dati nazionali sulla copia, a orologio congelato.
+Stampa solo `comparisons=… differences=… removed_matches=… duration=…`; exit code 0 solo se il campione non è vuoto e non ci sono differenze o errori.
+Il DB principale è solo letto (mysqldump); la copia e i file temporanei vengono sempre eliminati (`--keep` per debug). Durata: circa 7 minuti con il DB attuale
+(dump e ripristino dominano): lanciarlo in una finestra separata. `--leagues` accetta solo id in `national_import.league_ids`.
