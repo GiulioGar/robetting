@@ -22,13 +22,17 @@ Usage (py -3 tools/scripts/uefa_domestic_census.py <step> [options]):
   fixtures   GET /fixtures?league=<id>&season=<y>  for every league found by `census` (1 call per league-season)
   probe      batch (/fixtures?ids=a-b-...) vs single (/fixtures/statistics?fixture=) comparison on a small sample (<= --max-calls)
   estimate   no HTTP: request budget for the optimized (batch of 20) and the traditional (one call per fixture) scenario
+  classify   no HTTP: corrected league manifest (leagues_manifest.json): real calendar kind from the fixture dates, UEFA perimeter
+             (league phase vs qualification playoff), proposed slug, partial-fixture-list flag. Step 149.
 """
 import argparse
 import csv
 import hashlib
 import json
+import re
 import sys
 import time
+import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -310,9 +314,55 @@ def estimate(a, api):
     print(json.dumps(summary))
 
 
+def slugify(text):
+    t = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")
+
+
+def classify(a, api):
+    """Corrected manifest. The calendar kind comes from the real fixture dates of BOTH seasons, never from season=YYYY alone."""
+    d = Path(a.out_dir)
+    teams = list(csv.DictReader(open(d / "census_teams.csv", encoding="utf-8")))
+    league_stage = {r["team_id"] for r in tsv(d / "league_stage_ids.tsv")}
+    fx = {}
+    for f in d.glob("cache/fixtures_*.json"):
+        c = json.loads(f.read_text(encoding="utf-8"))
+        if "league" not in c["params"]:
+            continue
+        items = c["body"]["response"]
+        dates = sorted(x["fixture"]["date"][:10] for x in items)
+        fin = [x for x in items if x["fixture"]["status"]["short"] in FINISHED]
+        fx[(str(c["params"]["league"]), int(c["params"]["season"]))] = {
+            "first": dates[0], "last": dates[-1], "total": len(items), "finished": len(fin),
+            "name": items[0]["league"]["name"], "country": items[0]["league"]["country"]}
+    census = json.loads((d / "census_leagues.json").read_text(encoding="utf-8"))
+    out = {}
+    for lid, L in census.items():
+        in_scope = [t for t in teams if t["source"] == "api" and str(t["league_id"]) == lid]
+        n_ls = sum(t["team_id"] in league_stage for t in in_scope)
+        seasons = {}
+        for y in (2025, 2026):
+            v = fx.get((lid, y))
+            if v:
+                seasons[y] = v
+        single_year = all(v["first"][:4] == v["last"][:4] for v in seasons.values())
+        kind = "calendar_year" if single_year else "split_year"
+        s26, s25 = seasons.get(2026), seasons.get(2025)
+        out[lid] = {
+            "league_id": int(lid), "name": L["name"], "country": L["country"], "slug": slugify(f'{L["country"]}-{L["name"]}'),
+            "kind": kind, "teams_in_scope": len(in_scope), "teams_league_phase": n_ls, "perimeter": "league_phase" if n_ls else "qualification_playoff_only",
+            "partial_fixture_list_2026": bool(s26 and s25 and s26["total"] < 0.85 * s25["total"]),
+            "coverage": {"statistics": L["cov_stats"], "events": L["cov_events"], "lineups": L["cov_lineups"], "players": L["cov_players"]},
+            "seasons": {str(y): v for y, v in seasons.items()}}
+    (d / "leagues_manifest.json").write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
+    kinds = Counter(v["kind"] for v in out.values())
+    print(f"leagues={len(out)} kinds={dict(kinds)} league_phase_leagues={sum(v['perimeter']=='league_phase' for v in out.values())} "
+          f"partial_2026={sum(v['partial_fixture_list_2026'] for v in out.values())}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices=["census", "fixtures", "probe", "estimate"])
+    p.add_argument("step", choices=["census", "fixtures", "probe", "estimate", "classify"])
     p.add_argument("--execute", action="store_true", help="really call the API (default: dry run, no request)")
     p.add_argument("--max-calls", type=int, default=0, help="cap on real HTTP requests of this run (default 0)")
     p.add_argument("--reserve", type=int, default=2000, help="stop if the daily remaining quota drops below this")
@@ -322,7 +372,7 @@ def main():
     a = p.parse_args()
     api = Api(a)
     try:
-        {"census": census, "fixtures": fixtures, "probe": probe, "estimate": estimate}[a.step](a, api)
+        {"census": census, "fixtures": fixtures, "probe": probe, "estimate": estimate, "classify": classify}[a.step](a, api)
     except Abort as e:
         print("ABORTED:", e)
     mode = "EXECUTE" if a.execute else "DRY-RUN"

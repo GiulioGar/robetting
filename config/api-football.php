@@ -99,5 +99,55 @@ return [
     // Format: API-Football league id => canonical competition slug. Nothing here is synced periodically.
     'results_only_competitions' => [
         271 => 'hungary-nb-i',   // Hungary NB I (id verified via GET /leagues?country=Hungary&season=2026)
+        // Step 149 - national leagues of the UEFA 2026/27 teams (census Step 147/148; ids verified with /leagues?team=). Config only:
+        // nothing is imported until `robetting:import-national-leagues --execute` is run (see 'national_import' below).
+        310 => 'albania-superliga',
+        312 => 'andorra-1a-divisio',
+        342 => 'armenia-premier-league',
+        218 => 'austria-bundesliga',
+        419 => 'azerbaijan-premyer-liqa',
+        144 => 'belgium-jupiler-pro-league',
+        315 => 'bosnia-premijer-liga',
+        172 => 'bulgaria-first-league',
+        210 => 'croatia-hnl',
+        318 => 'cyprus-1-division',
+        345 => 'czech-republic-czech-liga',
+        119 => 'denmark-superliga',
+        367 => 'faroe-islands-meistaradeildin',
+        244 => 'finland-veikkausliiga',
+        327 => 'georgia-erovnuli-liga',
+        758 => 'gibraltar-premier-division',
+        197 => 'greece-super-league-1',
+        164 => 'iceland-urvalsdeild',
+        357 => 'ireland-premier-division',
+        383 => 'israel-ligat-ha-al',
+        389 => 'kazakhstan-premier-league',
+        664 => 'kosovo-superliga',
+        365 => 'latvia-virsliga',
+        362 => 'lithuania-a-lyga',
+        88  => 'netherlands-eredivisie',
+        408 => 'northern-ireland-premiership',
+        103 => 'norway-eliteserien',
+        106 => 'poland-ekstraklasa',
+        94  => 'portugal-primeira-liga',
+        95  => 'portugal-segunda-liga',
+        283 => 'romania-liga-i',
+        179 => 'scotland-premiership',
+        286 => 'serbia-super-liga',
+        332 => 'slovakia-super-liga',
+        373 => 'slovenia-1-snl',
+        113 => 'sweden-allsvenskan',
+        207 => 'switzerland-super-league',
+        203 => 'turkey-super-lig',
+        333 => 'ukraine-premier-league',
+    ],
+
+    // Step 149 - national-league batch import (robetting:import-national-leagues). The command is a DRY RUN (transaction rolled back)
+    // unless --execute is passed AND allow_execute is true: this flag is the second key that prevents an accidental mass import.
+    // Data lands in results_only_competitions (MatchDataScope UNKNOWN: out of Team History / Elo / Candidate47). BEFORE turning it on: the CORNER/SoT/FALLI/GIALLI feature builders take the last-N matches of ANY competition (no scope filter), so imported national matches would enter their windows -
+    // exclude results_only_competitions there first (decision pending, see Step 149).
+    'national_import' => [
+        'allow_execute' => (bool) env('API_FOOTBALL_NATIONAL_IMPORT_ALLOW_EXECUTE', false),
+        'replay_dir'    => storage_path('app/imports/uefa_census/replay'),
     ],
 ];
