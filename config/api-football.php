@@ -144,10 +144,14 @@ return [
 
     // Step 149 - national-league batch import (robetting:import-national-leagues). The command is a DRY RUN (transaction rolled back)
     // unless --execute is passed AND allow_execute is true: this flag is the second key that prevents an accidental mass import.
-    // Data lands in results_only_competitions (MatchDataScope UNKNOWN: out of Team History / Elo / Candidate47). BEFORE turning it on: the CORNER/SoT/FALLI/GIALLI feature builders take the last-N matches of ANY competition (no scope filter), so imported national matches would enter their windows -
-    // exclude results_only_competitions there first (decision pending, see Step 149).
+    // Data lands in results_only_competitions (MatchDataScope UNKNOWN: out of Team History / Elo / Candidate47). The CORNER/SoT/FALLI/GIALLI feature builders take the last-N matches of ANY competition, so
+    // the leagues listed in 'league_ids' below are excluded from those windows (Step 150).
     'national_import' => [
         'allow_execute' => (bool) env('API_FOOTBALL_NATIONAL_IMPORT_ALLOW_EXECUTE', false),
         'replay_dir'    => storage_path('app/imports/uefa_census/replay'),
+        // The 39 national leagues of this import (keys of results_only_competitions). Their matches are EXCLUDED from the last-N windows of
+        // the CORNER / SoT / FALLI / GIALLI feature builders (FootballMatch::scopeNotNationalImport), which otherwise scan ANY competition.
+        // Hungary NB I (271) is deliberately NOT listed: it was already visible to those windows before this import and stays unchanged.
+        'league_ids'    => [88, 94, 95, 103, 106, 113, 119, 144, 164, 172, 179, 197, 203, 207, 210, 218, 244, 283, 286, 310, 312, 315, 318, 327, 332, 333, 342, 345, 357, 362, 365, 367, 373, 383, 389, 408, 419, 664, 758],
     ],
 ];

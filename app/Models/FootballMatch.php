@@ -65,6 +65,21 @@ class FootballMatch extends Model
      * pre-match prediction/evaluation. No new column: provenance is derived
      * from the two existing timestamps.
      */
+    /**
+     * Step 150 - excludes the matches of the 39 national leagues of the batch import (api-football.national_import.league_ids) from
+     * predictive windows that scan ANY competition (CORNER / SoT / FALLI / GIALLI). Descriptive code does not use it. One
+     * sub-query on slugs, no extra round trip; a no-op while the config list is empty.
+     */
+    public function scopeNotNationalImport($query)
+    {
+        $map   = (array) config('api-football.results_only_competitions', []);
+        $slugs = array_values(array_intersect_key($map, array_flip((array) config('api-football.national_import.league_ids', []))));
+
+        return $slugs === []
+            ? $query
+            : $query->whereNotIn($query->getModel()->getTable() . '.competition_id', fn ($s) => $s->select('id')->from('competitions')->whereIn('slug', $slugs));
+    }
+
     public function scopeWithPreMatchInjurySnapshot($query)
     {
         return $query->whereNotNull('injuries_fetched_at')

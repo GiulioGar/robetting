@@ -57,7 +57,8 @@ final class SotFeatureBuilder
     /** @return Collection<int, FootballMatch> newest first (kickoff desc, id desc) */
     private static function lastMatches(int $teamId, $kickoff, ?string $venue, int $limit): Collection
     {
-        return FootballMatch::where('status', 'finished')
+        // Step 150: the national-league batch import never enters the last-N windows (window = ANY competition otherwise).
+        return FootballMatch::notNationalImport()->where('status', 'finished')
             ->whereNotNull('home_score_ft')
             ->whereNotNull('away_score_ft')
             ->where('kickoff_at', '<', $kickoff)
