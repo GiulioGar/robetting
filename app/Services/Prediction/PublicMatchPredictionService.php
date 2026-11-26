@@ -72,6 +72,11 @@ class PublicMatchPredictionService
             return null;
         }
 
+        // Step 152: leagues of the national batch import are descriptive data - the models are not trained or validated for them.
+        if (in_array((string) $match->competition?->slug, \App\Services\DataSources\ApiFootball\MatchDataScope::nationalImportSlugs(), true)) {
+            return null;
+        }
+
         // Feature routing (MatchPredictionService::predictWithDebug): 'features' keeps
         // the legacy semantics FULL59 was trained with; 'features_candidate47' is
         // Recent team_history + Elo extended and feeds ONLY Candidate47 Team History.

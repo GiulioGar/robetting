@@ -72,8 +72,7 @@ class FootballMatch extends Model
      */
     public function scopeNotNationalImport($query)
     {
-        $map   = (array) config('api-football.results_only_competitions', []);
-        $slugs = array_values(array_intersect_key($map, array_flip((array) config('api-football.national_import.league_ids', []))));
+        $slugs = \App\Services\DataSources\ApiFootball\MatchDataScope::nationalImportSlugs();
 
         return $slugs === []
             ? $query

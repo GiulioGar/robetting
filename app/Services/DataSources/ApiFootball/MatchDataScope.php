@@ -138,6 +138,19 @@ class MatchDataScope
         return array_values((array) config('api-football.results_only_competitions', []));
     }
 
+    /**
+     * Step 152 - slugs of the national leagues of the batch import (api-football.national_import.league_ids). They are descriptive
+     * data only: never listed on the home, never refreshed by the serve loops, never given a public prediction.
+     *
+     * @return array<int, string>
+     */
+    public static function nationalImportSlugs(): array
+    {
+        $map = (array) config('api-football.results_only_competitions', []);
+
+        return array_values(array_intersect_key($map, array_flip((array) config('api-football.national_import.league_ids', []))));
+    }
+
     /** @return array<int, int> DB ids of the results-only competitions (for callers that need the ids themselves). */
     public static function resultsOnlyCompetitionIds(): array
     {

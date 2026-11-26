@@ -97,7 +97,8 @@ class MatchController extends Controller
         $dayStartUtc = $date->copy()->utc();
         $nextDayStartUtc = $date->copy()->addDay()->utc();
 
-        $matches = FootballMatch::with(['competition:id,name,slug', 'homeTeam:id,name', 'awayTeam:id,name'])
+        // Step 152: the national-league batch import is descriptive data - it never fills the daily dashboard.
+        $matches = FootballMatch::notNationalImport()->with(['competition:id,name,slug', 'homeTeam:id,name', 'awayTeam:id,name'])
             ->where('kickoff_at', '>=', $dayStartUtc)
             ->where('kickoff_at', '<', $nextDayStartUtc)
             ->orderBy('kickoff_at')
@@ -124,8 +125,8 @@ class MatchController extends Controller
         // Empty day: point to the nearest days that DO have matches (two light queries, only in that case).
         $nearestPrev = $nearestNext = null;
         if ($matches->isEmpty()) {
-            $prev = FootballMatch::where('kickoff_at', '<', $dayStartUtc)->max('kickoff_at');
-            $next = FootballMatch::where('kickoff_at', '>=', $nextDayStartUtc)->min('kickoff_at');
+            $prev = FootballMatch::notNationalImport()->where('kickoff_at', '<', $dayStartUtc)->max('kickoff_at');
+            $next = FootballMatch::notNationalImport()->where('kickoff_at', '>=', $nextDayStartUtc)->min('kickoff_at');
             $nearestPrev = $prev ? Carbon::parse($prev, 'UTC')->setTimezone(self::DISPLAY_TIMEZONE)->format('Y-m-d') : null;
             $nearestNext = $next ? Carbon::parse($next, 'UTC')->setTimezone(self::DISPLAY_TIMEZONE)->format('Y-m-d') : null;
         }

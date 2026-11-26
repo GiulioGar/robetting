@@ -148,7 +148,8 @@ class ApiFootballResultRefreshService
     {
         $cutoff = $catchUp ? now() : now()->addMinutes(5);
 
-        return FootballMatch::whereNotIn('status', ApiFootballFixtureSyncService::DEFINITIVE_STATUSES)
+        // Step 152: the national-league batch import is refreshed only by the controlled acquire/import procedure, never by the serve loop.
+        return FootballMatch::notNationalImport()->whereNotIn('status', ApiFootballFixtureSyncService::DEFINITIVE_STATUSES)
             ->whereNotNull('kickoff_at')
             ->where('kickoff_at', '<=', $cutoff)
             ->pluck('id');
