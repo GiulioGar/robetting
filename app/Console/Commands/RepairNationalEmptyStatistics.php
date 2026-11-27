@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Schema;
  * NULL, raw_stats {home:[],away:[]}, yet stamped fetched_at / stats_schema_version = complete). Deleting the row restores the state the
  * corrected importer produces for such fixtures: no statistics row.
  *
- * Safety: DRY-RUN by default (read-only); only rows of the national-import leagues; only rows with EVERY data column NULL and an empty
- * raw_stats - a row holding any real value is never touched. Idempotent: a second run finds nothing. Nothing is written without --execute.
+ * Safety: DRY-RUN by default (read-only); only rows of the national-import leagues; only rows with EVERY data column NULL and a raw_stats
+ * without any real value (empty, or structured with only nulls; a zero IS a value) - a row with any real value is never touched. Idempotent: a second run finds nothing. Nothing is written without --execute.
  */
 class RepairNationalEmptyStatistics extends Command
 {
@@ -38,8 +38,10 @@ class RepairNationalEmptyStatistics extends Command
         $ds = DataSource::where('slug', 'api-football')->value('id');
         $dataColumns = array_values(array_diff(Schema::getColumnListing('match_statistics'), self::NON_DATA));
         $rows = $this->emptyRowsQuery($ds, $leagues, $dataColumns)
-            ->select('ce.external_id as league', 's.year_start as season', 'ms.id as stat_id')
-            ->get();
+            ->select('ce.external_id as league', 's.year_start as season', 'ms.id as stat_id', 'ms.raw_stats')
+            ->get()
+            ->filter(fn ($r) => !self::rawHasRealValue($r->raw_stats))
+            ->values();
 
         $perLeague = [];
         foreach ($rows as $r) {
@@ -61,6 +63,32 @@ class RepairNationalEmptyStatistics extends Command
         return self::SUCCESS;
     }
 
+    /**
+     * True when raw_stats holds at least one real value anywhere. A structured payload whose every statistic is null (or empty) has none
+     * (Step 155: {"home":{"Fouls":null,...},"away":{...}}). Zero (0, "0", 0.0) IS a real value: such a row is never selected.
+     */
+    public static function rawHasRealValue(mixed $raw): bool
+    {
+        return self::anyRealValue(is_string($raw) ? json_decode($raw, true) : $raw);
+    }
+
+    private static function anyRealValue(mixed $data): bool
+    {
+        if ($data === null || $data === '' || $data === []) {
+            return false;
+        }
+        if (!is_array($data)) {
+            return true;
+        }
+        foreach ($data as $v) {
+            if (self::anyRealValue($v)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** @param list<string> $leagues @param list<string> $dataColumns */
     private function emptyRowsQuery($dataSourceId, array $leagues, array $dataColumns)
     {
@@ -71,11 +99,7 @@ class RepairNationalEmptyStatistics extends Command
                 $j->on('ce.competition_id', '=', 'm.competition_id')->where('ce.data_source_id', $dataSourceId);
             })
             ->where('ms.data_source_id', $dataSourceId)
-            ->whereIn('ce.external_id', $leagues)
-            ->where(function ($w) {
-                $w->whereNull('ms.raw_stats')
-                  ->orWhere(fn ($e) => $e->whereRaw("JSON_LENGTH(ms.raw_stats, '$.home') = 0")->whereRaw("JSON_LENGTH(ms.raw_stats, '$.away') = 0"));
-            });
+            ->whereIn('ce.external_id', $leagues);
         foreach ($dataColumns as $c) {
             $q->whereNull("ms.{$c}");
         }

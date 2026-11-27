@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\ApiFootball;
 
+use App\Models\Competition;
+use App\Models\CompetitionExternalId;
 use App\Models\DataSource;
+use App\Models\Season;
 use App\Models\FootballMatch;
 use App\Models\MatchExternalId;
 use App\Models\MatchStatistic;
@@ -263,6 +266,52 @@ class ImportNationalLeaguesTest extends TestCase
         $this->assertSame($goodBefore, MatchStatistic::where('match_id', $good->id)->firstOrFail()->only(['home_corners', 'away_corners', 'stats_schema_version']));
 
         $this->artisan('robetting:repair-national-empty-statistics', ['--execute' => true])->expectsOutputToContain('empty_rows=0')->assertExitCode(0);
+    }
+
+    public function test_repair_recognises_structured_raw_stats_without_any_real_value_and_keeps_zero_rows_and_other_leagues(): void
+    {
+        config(['api-football.national_import.league_ids' => [88]]);
+        $this->run88(['--execute' => true]);
+        $dsId = DataSource::where('slug', 'api-football')->value('id');
+        $v = ApiFootballMatchStatisticsSyncService::CURRENT_STATS_SCHEMA_VERSION;
+        $nullKeys = ['Fouls' => null, 'Corner Kicks' => null, 'Yellow Cards' => null, 'expected_goals' => null];
+        $mk = fn (FootballMatch $m, array $raw, array $cols = []) => MatchStatistic::create(array_merge(
+            ['match_id' => $m->id, 'data_source_id' => $dsId, 'fetched_at' => now(), 'stats_schema_version' => $v, 'raw_stats' => $raw], $cols));
+
+        // 9002: structured raw_stats, every value null, every column null  -> candidate
+        $structured = $this->matchByExt(9002);
+        $mk($structured, ['home' => $nullKeys, 'away' => $nullKeys]);
+        // 9003 (kept as a finished match here): raw_stats holds a real ZERO in the payload -> never a candidate
+        $zero = $this->matchByExt(9003);
+        $zero->update(['status' => 'finished']);
+        $mk($zero, ['home' => ['Fouls' => 0] + $nullKeys, 'away' => $nullKeys]);
+        // a structured-empty row of a competition that is NOT a national-import league -> never selected
+        $other = Competition::create(['country_id' => $structured->competition->country_id, 'name' => 'Other', 'slug' => 'other-league', 'format' => 'league', 'is_active' => true]);
+        $otherSeason = Season::create(['competition_id' => $other->id, 'name' => '2026/27', 'year_start' => 2026, 'year_end' => 2027]);
+        $om = FootballMatch::create(['competition_id' => $other->id, 'season_id' => $otherSeason->id, 'home_team_id' => $structured->home_team_id, 'away_team_id' => $structured->away_team_id,
+            'kickoff_at' => now()->subDay(), 'status' => 'finished']);
+        $mk($om, ['home' => $nullKeys, 'away' => $nullKeys]);
+        CompetitionExternalId::create(['competition_id' => $other->id, 'data_source_id' => $dsId, 'external_id' => '999', 'external_name' => 'Other']);
+
+        $this->artisan('robetting:repair-national-empty-statistics')->expectsOutputToContain('empty_rows=1')->assertExitCode(0);
+        $this->assertSame(3, MatchStatistic::whereIn('match_id', [$structured->id, $zero->id, $om->id])->count(), 'dry-run deletes nothing');
+
+        $this->artisan('robetting:repair-national-empty-statistics', ['--execute' => true])->expectsOutputToContain('deleted=1')->assertExitCode(0);
+        $this->assertSame(0, MatchStatistic::where('match_id', $structured->id)->count());
+        $this->assertSame(1, MatchStatistic::where('match_id', $zero->id)->count(), 'a payload with a real zero is kept');
+        $this->assertSame(1, MatchStatistic::where('match_id', $om->id)->count(), 'rows of other competitions are never selected');
+
+        $this->artisan('robetting:repair-national-empty-statistics', ['--execute' => true])->expectsOutputToContain('empty_rows=0')->assertExitCode(0);
+    }
+
+    public function test_raw_has_real_value_distinguishes_null_empty_and_zero(): void
+    {
+        $f = [\App\Console\Commands\RepairNationalEmptyStatistics::class, 'rawHasRealValue'];
+        $this->assertFalse($f(null));
+        $this->assertFalse($f('{"home":[],"away":[]}'));
+        $this->assertFalse($f('{"home":{"Fouls":null},"away":{"Fouls":null}}'));
+        $this->assertTrue($f('{"home":{"Fouls":0},"away":{"Fouls":null}}'));
+        $this->assertTrue($f('{"home":{"Ball Possession":"0%"},"away":[]}'));
     }
 
     public function test_batch_substitution_counters_are_rebuilt_per_team_like_the_single_endpoint(): void
