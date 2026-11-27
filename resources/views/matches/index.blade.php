@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Partite · ' . $date->format('d/m/Y') . ' · Robetting')
+@section('main_class', 'rb-container')
 
 @section('content')
 
@@ -33,18 +34,22 @@
     };
     $liveLabel = fn ($live) => match ($live) { '1H' => '1° tempo', 'HT' => 'Intervallo', '2H' => '2° tempo', 'ET' => 'Supplementari', 'P' => 'Rigori', default => null };
     $totalMatches = $matchesByCompetition->sum(fn ($g) => $g->count());
-    $competitionIdsNav = ['serie-a' => 'Serie A', 'premier-league' => 'Premier League', 'la-liga' => 'La Liga', 'bundesliga' => 'Bundesliga', 'ligue-1' => 'Ligue 1',
-        'uefa-champions-league' => 'Champions League', 'uefa-europa-league' => 'Europa League', 'uefa-conference-league' => 'Conference League'];
+    // Weekly calendar: 7 days = two before, today, four after. A date outside that window (direct URL / date picker) gets the same
+    // shape around itself (two before, four after), so the selected day is always inside the window.
+    $selectedYmd = $date->format('Y-m-d');
+    $todayStart  = \Carbon\Carbon::createFromFormat('!Y-m-d', $todayDate, $date->getTimezone());
+    $initStart   = $todayStart->copy()->subDays(2);
+    $calStart    = ($selectedYmd >= $initStart->format('Y-m-d') && $selectedYmd <= $todayStart->copy()->addDays(4)->format('Y-m-d')) ? $initStart : $date->copy()->startOfDay()->subDays(2);
+    $calDays     = collect(range(0, 6))->map(fn ($i) => $calStart->copy()->addDays($i)->locale('it'));
 @endphp
 
 <style>
     .rb-home { --rb-green: #14392b; --rb-green-2: #1f8f5f; --rb-line: #dfe8e3; --rb-soft: #f1f6f3; }
-    .rb-home__head { color: #f1f6f3; border-radius: .9rem; padding: 1rem 1.25rem; margin-bottom: 1rem;
-        background: radial-gradient(ellipse 22% 80% at 10% 0%, rgba(255,255,255,.22), transparent 70%), repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 60px, rgba(0,0,0,.035) 60px 120px), linear-gradient(180deg, #0f3d2c 0%, #14392b 60%, #0a271c 100%); }
-    .rb-home__head h1 { font-size: 1.5rem; font-weight: 700; margin: 0; }
-    .rb-home__sub { color: #b9cfc4; font-size: .875rem; }
-    .rb-home__nav .btn { --bs-btn-padding-y: .2rem; --bs-btn-font-size: .8125rem; }
-    .rb-home__nav .btn-light { --bs-btn-color: var(--rb-green); }
+    .rb-home__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+    @media (min-width: 992px) { .rb-home__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); } }
+    .rb-home__title { margin: 0 0 1rem; }
+    .rb-home__title h1 { font-size: 1.75rem; font-weight: 700; line-height: 1.2; margin: 0; color: var(--rbp-text); }
+    .rb-home__sub { color: var(--rbp-muted); font-size: .9rem; margin-top: .25rem; }
     .rb-group { background: #fff; border: 1px solid var(--rb-line); border-radius: .75rem; margin-bottom: 1rem; box-shadow: 0 1px 2px rgba(20,57,43,.05); overflow: hidden; }
     .rb-group__head { display: flex; align-items: center; gap: .6rem; padding: .6rem .9rem; background: var(--rb-soft); border-bottom: 1px solid var(--rb-line); }
     .rb-group__head a { color: var(--rb-green); font-weight: 600; text-decoration: none; }
@@ -78,8 +83,9 @@
     .rb-side ul { list-style: none; margin: 0; padding: 0; font-size: .875rem; } .rb-side li { padding: .3rem 0; border-bottom: 1px solid var(--rb-line); } .rb-side li:last-child { border-bottom: 0; }
     .rb-side li a { color: var(--rb-green); text-decoration: none; } .rb-side li a:hover { text-decoration: underline; }
     @media (min-width: 992px) { .rb-home aside.rb-home__aside { position: sticky; top: .75rem; align-self: flex-start; } }
+    .rb-home__aside .rb-side:first-child { margin-top: 0; }
     @media (max-width: 575.98px) {
-        .rb-home__head { padding: .85rem .9rem; }
+        .rb-home__title h1 { font-size: 1.45rem; }
         .rb-row { grid-template-columns: 4.6rem minmax(0, 1fr) 2.2rem; padding: .6rem .7rem; }
         .rb-row__probs, .rb-row__na { grid-column: 1 / -1; justify-content: flex-start; text-align: left; }
         .rb-chip { flex: 1 1 0; }
@@ -88,28 +94,42 @@
 
 <div class="rb-home" data-testid="home-dashboard">
 
-<header class="rb-home__head" data-testid="home-header">
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <div>
-            <h1>Partite del giorno</h1>
-            <div class="rb-home__sub">{{ ucfirst($dateIt->translatedFormat('l j F Y')) }} · {{ $date->format('d/m/Y') }}@if($totalMatches > 0) · {{ $totalMatches }} {{ $totalMatches === 1 ? 'partita' : 'partite' }}@endif</div>
-        </div>
-        <div class="rb-home__nav d-flex align-items-center flex-wrap gap-2">
-            <a href="{{ route('home', ['date' => $prevDate]) }}" class="btn btn-sm btn-outline-light">&laquo; Giorno precedente</a>
-            <form method="get" action="{{ route('home') }}" class="d-inline-flex align-items-center gap-1">
-                <input type="date" name="date" value="{{ $date->format('Y-m-d') }}" class="form-control form-control-sm" style="width:auto" onchange="this.form.submit()" aria-label="Scegli il giorno">
-                @if($isToday)<span class="badge" style="background:#1f8f5f">Oggi</span>@endif
-            </form>
-            <a href="{{ route('home', ['date' => $nextDate]) }}" class="btn btn-sm btn-outline-light">Giorno successivo &raquo;</a>
-            @unless($isToday)
-            <a href="{{ route('home') }}" class="btn btn-sm btn-light">Oggi</a>
-            @endunless
-        </div>
-    </div>
+<div class="rb-home__grid">
+<div data-testid="home-main">
+
+<header class="rb-home__title" data-testid="home-header">
+    <h1>Partite del giorno</h1>
+    <div class="rb-home__sub"><time datetime="{{ $date->format('Y-m-d') }}">{{ ucfirst($dateIt->translatedFormat('l j F Y')) }}</time>@if($totalMatches > 0) · {{ $totalMatches }} {{ $totalMatches === 1 ? 'partita' : 'partite' }}@endif</div>
 </header>
 
-<div class="row gx-4">
-<div class="col-12 col-lg-8" data-testid="home-main">
+<nav class="rb-cal" aria-label="Calendario partite" data-rb-cal data-url="{{ route('home') }}" data-today="{{ $todayDate }}" data-selected="{{ $selectedYmd }}" data-start="{{ $calStart->format('Y-m-d') }}" data-init-start="{{ $initStart->format('Y-m-d') }}" data-testid="home-calendar">
+    <div class="rb-cal__strip">
+        <a class="rb-cal__arrow" href="{{ route('home', ['date' => $date->copy()->subDays(7)->format('Y-m-d')]) }}" data-rb-cal-prev aria-label="Giorni precedenti (7 giorni indietro)" title="Giorni precedenti"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M9 2.5 4.5 7 9 11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <ul class="rb-cal__days" data-rb-cal-days>
+            @foreach($calDays as $d)
+            @php $ymd = $d->format('Y-m-d'); $isSel = $ymd === $selectedYmd; $isTod = $ymd === $todayDate; @endphp
+            <li>
+                <a class="rb-cal__day{{ $isSel ? ' is-selected' : '' }}{{ $isTod ? ' is-today' : '' }}" href="{{ route('home', ['date' => $ymd]) }}"
+                   aria-label="{{ ucfirst($d->translatedFormat('l j F Y')) }}{{ $isTod ? ', oggi' : '' }}{{ $isSel ? ', giorno selezionato' : '' }}"{!! $isSel ? ' aria-current="date"' : '' !!}>
+                    <span class="rb-cal__dow">{{ $isTod ? 'Oggi' : ucfirst($d->isoFormat('ddd')) }}</span>
+                    <span class="rb-cal__num">{{ $d->format('j') }}</span>
+                    <span class="rb-cal__mon">{{ $d->isoFormat('MMM') }}</span>
+                </a>
+            </li>
+            @endforeach
+        </ul>
+        <a class="rb-cal__arrow" href="{{ route('home', ['date' => $date->copy()->addDays(7)->format('Y-m-d')]) }}" data-rb-cal-next aria-label="Giorni successivi (7 giorni avanti)" title="Giorni successivi"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M5 2.5 9.5 7 5 11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    </div>
+    <div class="rb-cal__tools">
+        <a class="rb-cal__today" href="{{ route('home') }}" data-rb-cal-today>Oggi</a>
+        <form method="get" action="{{ route('home') }}" class="rb-cal__picker" data-rb-cal-form>
+            <label class="visually-hidden" for="rb-cal-date">Scegli una data</label>
+            <input type="date" id="rb-cal-date" name="date" value="{{ $selectedYmd }}" class="rb-cal__input">
+            <noscript><button type="submit" class="rb-cal__go">Vai</button></noscript>
+        </form>
+    </div>
+    <span class="visually-hidden" role="status" aria-live="polite" data-rb-cal-status></span>
+</nav>
 
 @if($matchesByCompetition->isEmpty())
 <div class="rb-home__empty" data-testid="home-empty">
@@ -177,22 +197,14 @@
 
 </div>{{-- /home-main --}}
 
-<aside class="col-12 col-lg-4 rb-home__aside" data-testid="home-sidebar">
+<aside class="rb-home__aside" data-testid="home-sidebar">
     <section class="rb-side" data-testid="home-tips">
         <h2><img src="{{ asset('images/robetting.png') }}" alt="" width="40" height="40">Ultimi consigli ROBETTING</h2>
         {{-- No tips/analyses store exists yet: honest empty state (no generated or invented content). --}}
         <div class="rb-side__empty" data-testid="home-tips-empty">Nessun consiglio pubblicato al momento. Le analisi disponibili sono nelle pagine delle singole partite.</div>
     </section>
-    <section class="rb-side" data-testid="home-competitions">
-        <h2>Competizioni</h2>
-        <ul>
-            @foreach($competitionIdsNav as $slug => $label)
-            <li><a href="{{ route('competitions.show', ['competition' => $slug]) }}">{{ $label }}</a></li>
-            @endforeach
-        </ul>
-    </section>
 </aside>
-</div>{{-- /row --}}
+</div>{{-- /grid --}}
 
 @if(app()->isLocal())
 <div class="mt-2 text-end">
@@ -201,5 +213,7 @@
 @endif
 
 </div>{{-- /rb-home --}}
+
+<script src="{{ asset('js/robetting-calendar.js') }}?v={{ @filemtime(public_path('js/robetting-calendar.js')) }}" defer></script>
 
 @endsection

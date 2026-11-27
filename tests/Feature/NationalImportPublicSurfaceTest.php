@@ -86,7 +86,9 @@ class NationalImportPublicSurfaceTest extends TestCase
 
         $html = $this->get(route('home', ['date' => '2026-11-21']))->assertOk()->getContent();
 
-        $this->assertStringNotContainsString('2026-11-25', $html, 'the only upcoming day belongs to the national import: no link to it');
+        // the weekly calendar legitimately lists every day of its window: the "nearest days with matches" block is what must ignore the import
+        $nearest = substr($html, strpos($html, 'data-testid="home-empty"'));
+        $this->assertStringNotContainsString('2026-11-25', $nearest, 'the only upcoming day belongs to the national import: no link to it');
     }
 
     public function test_result_refresh_never_selects_national_import_matches(): void

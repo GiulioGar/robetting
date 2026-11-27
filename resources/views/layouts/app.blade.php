@@ -37,7 +37,7 @@
         </div>
     </div>
     @endif
-    <main class="container-xl pb-5">
+    <main class="@yield('main_class', 'container-xl') pb-5">
         @yield('content')
     </main>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
