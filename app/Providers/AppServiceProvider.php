@@ -20,5 +20,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \Illuminate\Support\Facades\View::composer('layouts.app', \App\View\Composers\SiteHeaderComposer::class);
+        \Illuminate\Support\Facades\View::composer('matches.index', \App\View\Composers\HomeCompetitionGroupsComposer::class);
     }
 }

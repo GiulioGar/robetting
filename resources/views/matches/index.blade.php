@@ -84,6 +84,30 @@
     .rb-side li a { color: var(--rb-green); text-decoration: none; } .rb-side li a:hover { text-decoration: underline; }
     @media (min-width: 992px) { .rb-home aside.rb-home__aside { position: sticky; top: .75rem; align-self: flex-start; } }
     .rb-home__aside .rb-side:first-child { margin-top: 0; }
+    .rb-other { background: #fff; border: 1px solid var(--rb-line); border-radius: .75rem; margin-bottom: 1rem; box-shadow: 0 1px 2px rgba(20,57,43,.05); overflow: hidden; }
+    .rb-other__summary, .rb-country__summary { display: flex; align-items: center; gap: .6rem; cursor: pointer; list-style: none; user-select: none; }
+    .rb-other__summary::-webkit-details-marker, .rb-country__summary::-webkit-details-marker { display: none; }
+    .rb-other__summary { padding: .8rem .9rem; background: var(--rb-soft); color: var(--rbp-green); }
+    .rb-other__globe { flex: 0 0 auto; color: var(--rbp-green-stat); }
+    .rb-other__title { font-weight: 700; }
+    .rb-other__meta { margin-left: auto; font-size: .78rem; color: var(--rbp-muted); text-align: right; }
+    .rb-chev { flex: 0 0 auto; color: var(--rbp-muted); transition: transform .15s ease; }
+    details[open] > summary > .rb-chev { transform: rotate(180deg); }
+    .rb-other__summary:hover, .rb-country__summary:hover { background: #e9f1ed; }
+    .rb-other__summary:focus-visible, .rb-country__summary:focus-visible { outline: 2px solid var(--rbp-green-stat); outline-offset: -2px; }
+    .rb-other__body { border-top: 1px solid var(--rb-line); }
+    .rb-country { border-bottom: 1px solid var(--rb-line); }
+    .rb-country:last-child { border-bottom: 0; }
+    .rb-country__summary { padding: .65rem .9rem; font-weight: 600; color: var(--rbp-text); }
+    .rb-flag { flex: 0 0 auto; width: 22px; height: 16px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px var(--rb-line); }
+    .rb-country__count { margin-left: auto; font-size: .78rem; font-weight: 500; color: var(--rbp-muted); }
+    .rb-country__body { padding: .75rem .75rem 0; background: #fbfcfc; }
+    @media (max-width: 575.98px) {
+        .rb-other__summary { flex-wrap: wrap; row-gap: .1rem; }
+        .rb-other__meta { order: 3; flex: 1 0 100%; margin-left: calc(22px + .6rem); text-align: left; }
+        .rb-other__summary .rb-chev { margin-left: auto; }
+        .rb-country__body { padding: .6rem .5rem 0; }
+    }
     @media (max-width: 575.98px) {
         .rb-home__title h1 { font-size: 1.45rem; }
         .rb-row { grid-template-columns: 4.6rem minmax(0, 1fr) 2.2rem; padding: .6rem .7rem; }
@@ -143,56 +167,39 @@
     @endif
 </div>
 @else
-    @foreach($matchesByCompetition as $competitionName => $dayMatches)
-    @php $comp = $dayMatches->first()->competition; @endphp
-    <section class="rb-group" data-testid="home-group" data-competition="{{ $comp->slug }}">
-        <div class="rb-group__head">
-            {{ $logo('leagues', $logoIds['competitions'][$comp->id] ?? null, $competitionName) }}
-            <a href="{{ route('competitions.show', ['competition' => $comp->slug]) }}">{{ $competitionName }}</a>
-            <span class="rb-group__count">{{ $dayMatches->count() }} {{ $dayMatches->count() === 1 ? 'partita' : 'partite' }}</span>
-        </div>
-        @foreach($dayMatches as $match)
-        @php
-            $prediction = $match->status === 'scheduled' ? ($predictions[$match->id] ?? null) : null;
-            $hasScore = $match->home_score_ft !== null && $match->away_score_ft !== null;
-            $isLive = $match->status === 'live';
-            $hasLive = $isLive && $match->current_home_score !== null && $match->current_away_score !== null;
-            $pillClass = match ($match->status) { 'live' => 'rb-pill--live', 'finished' => 'rb-pill--finished', 'scheduled' => '', default => 'rb-pill--warn' };
-            $probs = $prediction ? [['1', $prediction['probability_home']], ['X', $prediction['probability_draw']], ['2', $prediction['probability_away']]] : [];
-            $top = $prediction ? max($prediction['probability_home'], $prediction['probability_draw'], $prediction['probability_away']) : null;
-        @endphp
-        <a href="{{ route('matches.show', $match) }}" target="_blank" rel="noopener noreferrer" class="rb-row" data-testid="home-match" data-status="{{ $match->status }}">
-            <div>
-                <div class="rb-row__time">{{ $match->kickoff_at?->copy()->setTimezone('Europe/Rome')->format('H:i') ?? '–' }}</div>
-                <span class="rb-pill {{ $pillClass }}">{{ $statusLabel($match->status) }}@if($isLive && $match->live_minute !== null) {{ $match->live_minute }}'@elseif($isLive && $liveLabel($match->live_status)) {{ $liveLabel($match->live_status) }}@endif</span>
-            </div>
-            <div class="rb-row__teams">
-                <div class="rb-row__team">{{ $logo('teams', $logoIds['teams'][$match->home_team_id] ?? null, $match->homeTeam->name) }}<span class="n">{{ $match->homeTeam->name }}</span></div>
-                <div class="rb-row__team">{{ $logo('teams', $logoIds['teams'][$match->away_team_id] ?? null, $match->awayTeam->name) }}<span class="n">{{ $match->awayTeam->name }}</span></div>
-            </div>
-            <div class="rb-row__score">
-                @if($hasLive)
-                    <div style="color:#c0392b">{{ $match->current_home_score }}</div><div style="color:#c0392b">{{ $match->current_away_score }}</div>
-                @elseif($hasScore)
-                    <div>{{ $match->home_score_ft }}</div><div>{{ $match->away_score_ft }}</div>
-                @else
-                    <div class="rb-row__vs">–</div><div class="rb-row__vs">–</div>
-                @endif
-            </div>
-            @if($prediction !== null)
-            <div class="rb-row__probs" data-testid="home-probs" title="Probabilità 1X2 Robetting (stima prepartita)">
-                @foreach($probs as [$label, $p])
-                <span class="rb-chip {{ $p === $top ? 'rb-chip--top' : '' }}">{{ $label }} {{ $pct($p * 100) }}</span>
-                @endforeach
-            </div>
-            @elseif($match->status === 'scheduled')
-            <div class="rb-row__na" data-testid="home-probs-na">Previsione non disponibile</div>
-            @endif
-            @if($hasScore || $hasLive)<span class="visually-hidden">{{ $hasLive ? $match->current_home_score . ' - ' . $match->current_away_score : $match->home_score_ft . ' - ' . $match->away_score_ft }}</span>@endif
-        </a>
-        @endforeach
-    </section>
+    {{-- Main competitions: always expanded, fixed order (header menu order), only those with matches on the selected date. --}}
+    @foreach($homeMain as $entry)
+        @include('matches.partials.home-competition-group', ['comp' => $entry['competition'], 'dayMatches' => $entry['matches'], 'competitionName' => $entry['competition']->name])
     @endforeach
+
+    {{-- Other competitions: collapsed by default (a new date is a new page load, so it always starts closed), grouped by country. --}}
+    @if($homeOther['matchCount'] > 0)
+    <details class="rb-other" data-testid="home-other">
+        <summary class="rb-other__summary">
+            <svg class="rb-other__globe" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.8 12h18.4M12 2.8c2.6 2.7 3.9 5.8 3.9 9.2s-1.3 6.5-3.9 9.2c-2.6-2.7-3.9-5.8-3.9-9.2S9.4 5.5 12 2.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            <span class="rb-other__title">Altre competizioni</span>
+            <span class="rb-other__meta" data-testid="home-other-counts">{{ $homeOther['countryCount'] }} {{ $homeOther['countryCount'] === 1 ? 'nazione' : 'nazioni' }} · {{ $homeOther['competitionCount'] }} {{ $homeOther['competitionCount'] === 1 ? 'competizione' : 'competizioni' }} · {{ $homeOther['matchCount'] }} {{ $homeOther['matchCount'] === 1 ? 'partita' : 'partite' }}</span>
+            <svg class="rb-chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </summary>
+        <div class="rb-other__body">
+            @foreach($homeOther['countries'] as $country)
+            <details class="rb-country" data-testid="home-country">
+                <summary class="rb-country__summary">
+                    @if($country['flag'])<img class="rb-flag" src="{{ $country['flag'] }}" alt="" width="22" height="16" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">@endif
+                    <span class="rb-country__name">{{ $country['name'] }}</span>
+                    <span class="rb-country__count">{{ $country['matchCount'] }} {{ $country['matchCount'] === 1 ? 'partita' : 'partite' }}</span>
+                    <svg class="rb-chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </summary>
+                <div class="rb-country__body">
+                    @foreach($country['competitions'] as $entry)
+                        @include('matches.partials.home-competition-group', ['comp' => $entry['competition'], 'dayMatches' => $entry['matches'], 'competitionName' => $entry['competition']->name])
+                    @endforeach
+                </div>
+            </details>
+            @endforeach
+        </div>
+    </details>
+    @endif
 @endif
 
 </div>{{-- /home-main --}}
