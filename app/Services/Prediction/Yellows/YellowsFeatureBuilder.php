@@ -147,8 +147,8 @@ final class YellowsFeatureBuilder
     /** @return Collection<int, FootballMatch> newest first (kickoff desc, id desc) */
     private static function lastMatches(int $teamId, $kickoff, int $limit): Collection
     {
-        // Step 150: the national-league batch import never enters the last-N windows (window = ANY competition otherwise).
-        return FootballMatch::notNationalImport()->where('status', 'finished')
+        // Step 158: the national-league batch import (39 leagues) counts like any other competition in these windows (same rules as cups).
+        return FootballMatch::where('status', 'finished')
             ->whereNotNull('home_score_ft')
             ->whereNotNull('away_score_ft')
             ->where('kickoff_at', '<', $kickoff)

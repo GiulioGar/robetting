@@ -140,3 +140,10 @@ Il validatore distingue `complete` / `partial` / `empty` (contenitori squadra se
 (niente riga tutta NULL marcata completa); `partial` scrive solo i valori reali (i mancanti restano NULL). Il report mostra `stats_ok (complete, partial) stats_empty stats_absent`.
 Il checkpoint Python registra le fixture acquisite anche se vuote: nessuna richiesta API ripetuta. Righe gia scritte col vecchio difetto:
 `php artisan robetting:repair-national-empty-statistics` (dry-run in sola lettura; `--execute` cancella solo righe con ogni metrica NULL e raw_stats vuoto; idempotente). Fare prima un backup.
+
+## 11. Dati nazionali nei modelli (Step 158)
+
+Dal Step 158 le 39 leghe nazionali **entrano** nelle finestre storiche dei modelli (ultime 5/10 di CORNER/SoT/FALLI/GIALLI, calendario e RECENT_ALL del GOAL, feature da formazioni/assenze) come qualsiasi altra competizione.
+Sono ancora escluse: Team History, Elo, Candidate47 (scope UNKNOWN, definizione del training), home, loop di serve, pronostici pubblici. `robetting:verify-national-isolation`
+(sezione 9) non e piu un controllo valido (si aspetta 0 differenze): non eseguirlo come regressione. Una finestra e fatta di partite **giocate**, non di partite con statistiche:
+una squadra con molte partite nazionali senza statistiche (es. Sabah FA) puo avere poche osservazioni valide (n5/n10 bassi); gli avvisi di storico limitato restano.
