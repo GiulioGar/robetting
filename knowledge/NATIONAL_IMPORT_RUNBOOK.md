@@ -133,3 +133,10 @@ Copia isolata del DB (`robetting_iso_<id>`), baseline (GOAL, CORNER, SoT, FALLI,
 Stampa solo `comparisons=… differences=… removed_matches=… duration=…`; exit code 0 solo se il campione non è vuoto e non ci sono differenze o errori.
 Il DB principale è solo letto (mysqldump); la copia e i file temporanei vengono sempre eliminati (`--keep` per debug). Durata: circa 7 minuti con il DB attuale
 (dump e ripristino dominano): lanciarlo in una finestra separata. `--leagues` accetta solo id in `national_import.league_ids`.
+
+## 10. Statistiche vuote (Step 154)
+
+Il validatore distingue `complete` / `partial` / `empty` (contenitori squadra senza alcun valore) / `absent` (nessun contenitore). `empty` e `absent` non scrivono righe
+(niente riga tutta NULL marcata completa); `partial` scrive solo i valori reali (i mancanti restano NULL). Il report mostra `stats_ok (complete, partial) stats_empty stats_absent`.
+Il checkpoint Python registra le fixture acquisite anche se vuote: nessuna richiesta API ripetuta. Righe gia scritte col vecchio difetto:
+`php artisan robetting:repair-national-empty-statistics` (dry-run in sola lettura; `--execute` cancella solo righe con ogni metrica NULL e raw_stats vuoto; idempotente). Fare prima un backup.

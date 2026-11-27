@@ -109,6 +109,7 @@ class ImportNationalLeagues extends Command
             'league' => $leagueId, 'season' => $season, 'mode' => $execute ? 'EXECUTE' : 'DRY-RUN (rolled back)', 'steps' => array_values($steps),
             'derived_replay_files' => (bool) ($leagues['derived'] ?? false) || (bool) ($teams['derived'] ?? false),
             'validation' => ['accepted' => count($validation['accepted']), 'stats_ok' => count(array_filter($validation['stats_ok'])),
+                'stats' => $validation['stats_summary'],
                 'finished_without_detail' => $validation['finished_without_detail'], 'issues' => $validation['issues'], 'samples' => $validation['samples']],
         ];
         $tables = array_values(array_filter(self::COUNTED_TABLES, fn ($t) => Schema::hasTable($t)));
@@ -197,7 +198,7 @@ class ImportNationalLeagues extends Command
             $item = $validation['accepted'][(int) $extId];
 
             if ($stats) {
-                // Absent / partial / invalid statistics are NOT sent to the importer: no empty sentinel row, no zeros.
+                // Absent / empty / invalid statistics are NOT sent to the importer: no empty sentinel row, no zeros. Partial ones are (real values only).
                 $validation['stats_ok'][(int) $extId] ? $tally('stats', $stats->syncSingle($match, (string) $extId)) : $tally('stats', ['outcome' => 'not_written_incomplete']);
             }
             foreach ([[$events, 'events', 'events'], [$lineups, 'lineups', 'lineups'], [$players, 'players', 'players']] as [$svc, $step, $key]) {
@@ -246,7 +247,7 @@ class ImportNationalLeagues extends Command
         if ($r['derived_replay_files']) {
             $this->warn('replay leagues/teams files are DERIVED (offline rehearsal) - do not use them for the real import');
         }
-        $this->line('validation: ' . json_encode($r['validation']['issues']) . " accepted={$r['validation']['accepted']} stats_ok={$r['validation']['stats_ok']} finished_without_detail={$r['validation']['finished_without_detail']}");
+        $this->line('validation: ' . json_encode($r['validation']['issues']) . " accepted={$r['validation']['accepted']} stats_ok={$r['validation']['stats_ok']} (complete={$r['validation']['stats']['complete']} partial={$r['validation']['stats']['partial']}) stats_empty={$r['validation']['stats']['empty']} stats_absent={$r['validation']['stats']['absent']} finished_without_detail={$r['validation']['finished_without_detail']}");
         $this->line('structure: ' . json_encode($r['structure']));
         if (isset($r['details'])) {
             $this->line('details: ' . json_encode($r['details']));

@@ -174,6 +174,97 @@ class ImportNationalLeaguesTest extends TestCase
         $this->assertSame(1, $w['finished_without_detail'], 'finished fixture 9001 has no detail in this run');
     }
 
+    // ------------------------------------------------------------------ Step 154: empty containers are not statistics
+
+    private function container(int $team, array $stats): array
+    {
+        return ['team' => ['id' => $team], 'statistics' => $stats];
+    }
+
+    /** Replaces the batches with one in which fixture 9002 carries the given statistics. */
+    private function replaceBatch9002(array $statistics): void
+    {
+        File::delete(glob("{$this->dir}/88_2026/batches/*.json"));
+        $item2 = $this->batchItem(9002, 20, 30, $statistics);
+        File::put("{$this->dir}/88_2026/batches/batch_0001.json", json_encode(['ids' => [9002], 'body' => ['response' => [$item2]]]));
+    }
+
+    public function test_validator_distinguishes_complete_partial_empty_and_absent(): void
+    {
+        $fx = $this->fixturesBody();
+        $key = fn ($c, $f, $sg, $y) => [['type' => 'Corner Kicks', 'value' => $c], ['type' => 'Fouls', 'value' => $f], ['type' => 'Shots on Goal', 'value' => $sg], ['type' => 'Yellow Cards', 'value' => $y]];
+
+        $complete = $this->batchItem(9001, 10, 20, [$this->container(10, $key(1, 2, 3, 0)), $this->container(20, $key(4, 5, 6, 7))]);
+        $empty    = $this->batchItem(9002, 20, 30, [$this->container(20, []), $this->container(30, [])]);
+        $nullOnly = $this->batchItem(9003, 10, 30, [$this->container(10, [['type' => 'Corner Kicks', 'value' => null]]), $this->container(30, [])], 'FT');
+        $fx['response'][2]['fixture']['status']['short'] = 'FT';
+
+        $v = NationalBatchValidator::validate($fx, [['response' => [$complete, $empty, $nullOnly]]]);
+
+        $this->assertSame('complete', $v['stats_state'][9001]);
+        $this->assertSame('empty', $v['stats_state'][9002], 'two team containers without any value are not availability');
+        $this->assertSame('empty', $v['stats_state'][9003], 'null values only = empty');
+        $this->assertSame([true, false, false], [$v['stats_ok'][9001], $v['stats_ok'][9002], $v['stats_ok'][9003]]);
+        $this->assertSame(['complete' => 1, 'partial' => 0, 'empty' => 2, 'absent' => 0, 'invalid' => 0], $v['stats_summary']);
+        $this->assertSame(2, $v['issues']['stats_empty']);
+
+        $partial = $this->batchItem(9002, 20, 30, [$this->container(20, [['type' => 'Ball Possession', 'value' => '55%']]), $this->container(30, [])]);
+        $absent  = $this->batchItem(9002, 20, 30, []);
+        $p = NationalBatchValidator::validate($fx, [['response' => [$partial]]]);
+        $a = NationalBatchValidator::validate($fx, [['response' => [$absent]]]);
+        $this->assertSame('partial', $p['stats_state'][9002]);
+        $this->assertTrue($p['stats_ok'][9002], 'real values are never discarded because other markets are missing');
+        $this->assertSame('absent', $a['stats_state'][9002]);
+        $this->assertFalse($a['stats_ok'][9002]);
+    }
+
+    public function test_empty_containers_are_not_written_and_a_rerun_stays_empty(): void
+    {
+        $this->replaceBatch9002([$this->container(20, []), $this->container(30, [])]);
+
+        $this->assertSame(0, $this->run88(['--execute' => true]));
+        $this->assertSame(0, MatchStatistic::where('match_id', $this->matchByExt(9002)->id)->count(), 'no all-NULL row stamped complete');
+
+        $this->run88(['--execute' => true]);
+        $this->assertSame(0, DB::table('match_statistics')->count());
+        Http::assertNothingSent();
+    }
+
+    public function test_partial_values_are_written_with_missing_ones_left_null(): void
+    {
+        $this->replaceBatch9002([$this->container(20, [['type' => 'Fouls', 'value' => 11]]), $this->container(30, [['type' => 'Fouls', 'value' => 0]])]);
+
+        $this->run88(['--execute' => true]);
+        $s = MatchStatistic::where('match_id', $this->matchByExt(9002)->id)->firstOrFail();
+
+        $this->assertSame(11, $s->home_fouls);
+        $this->assertSame(0, $s->away_fouls, 'a real zero stays zero');
+        $this->assertNull($s->home_corners, 'missing is NULL, never 0');
+        $this->assertNull($s->away_yellow_cards);
+    }
+
+    public function test_repair_command_is_dry_run_by_default_deletes_only_empty_rows_and_is_idempotent(): void
+    {
+        config(['api-football.national_import.league_ids' => [88]]);
+        $this->run88(['--execute' => true]);
+        $dsId = DataSource::where('slug', 'api-football')->value('id');
+        $good = $this->matchByExt(9001);
+        $bad = $this->matchByExt(9002);
+        $v = ApiFootballMatchStatisticsSyncService::CURRENT_STATS_SCHEMA_VERSION;
+        // the legacy defect: all-NULL row stamped complete
+        MatchStatistic::create(['match_id' => $bad->id, 'data_source_id' => $dsId, 'fetched_at' => now(), 'stats_schema_version' => $v, 'raw_stats' => ['home' => [], 'away' => []]]);
+        $goodBefore = MatchStatistic::where('match_id', $good->id)->firstOrFail()->only(['home_corners', 'away_corners', 'stats_schema_version']);
+
+        $this->artisan('robetting:repair-national-empty-statistics')->expectsOutputToContain('empty_rows=1')->assertExitCode(0);
+        $this->assertSame(1, MatchStatistic::where('match_id', $bad->id)->count(), 'dry-run writes nothing');
+
+        $this->artisan('robetting:repair-national-empty-statistics', ['--execute' => true])->expectsOutputToContain('deleted=1')->assertExitCode(0);
+        $this->assertSame(0, MatchStatistic::where('match_id', $bad->id)->count());
+        $this->assertSame($goodBefore, MatchStatistic::where('match_id', $good->id)->firstOrFail()->only(['home_corners', 'away_corners', 'stats_schema_version']));
+
+        $this->artisan('robetting:repair-national-empty-statistics', ['--execute' => true])->expectsOutputToContain('empty_rows=0')->assertExitCode(0);
+    }
+
     public function test_batch_substitution_counters_are_rebuilt_per_team_like_the_single_endpoint(): void
     {
         $ev = fn (int $team, string $type, string $detail) => ['type' => $type, 'detail' => $detail, 'team' => ['id' => $team]];

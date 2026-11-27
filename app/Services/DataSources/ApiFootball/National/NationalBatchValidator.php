@@ -7,8 +7,11 @@ namespace App\Services\DataSources\ApiFootball\National;
  *
  * An item is either rejected entirely (cannot be trusted: unknown / duplicate / unfinished fixture, team ids that disagree with the
  * fixture list) or accepted with a stats_ok flag. Statistics are written only when stats_ok: both teams present, ids matching the
- * fixture, every key counter null / integer / digit string. Absent or partial statistics are reported, never turned into zeros and
- * never written (an incomplete answer must not create or overwrite a statistics row).
+ * fixture, every key counter null / integer / digit string AND at least one real (non-null) value in the payload. A container that
+ * holds no value is NOT availability (Step 154): it is reported as stats_empty and never written, otherwise the importer would store an
+ * all-NULL row stamped "complete". Statistics classes (stats_state): complete (all four key counters present for both teams), partial
+ * (some real values, written as they are: missing ones stay NULL, never zero), empty (containers without values), absent (no container),
+ * invalid (team mismatch / bad value). NULL is "missing", never zero.
  */
 class NationalBatchValidator
 {
@@ -20,7 +23,7 @@ class NationalBatchValidator
     /**
      * @param  array<string,mixed>  $fixturesBody  body of /fixtures?league=&season=
      * @param  array<int,array>     $batchBodies   bodies of /fixtures?ids= (each with a `response` list)
-     * @return array{accepted: array<int,array>, stats_ok: array<int,bool>, issues: array<string,int>, samples: array<string,list<int>>, finished_without_detail: int}
+     * @return array{accepted: array<int,array>, stats_ok: array<int,bool>, stats_state: array<int,string>, stats_summary: array<string,int>, issues: array<string,int>, samples: array<string,list<int>>, finished_without_detail: int}
      */
     public static function validate(array $fixturesBody, array $batchBodies): array
     {
@@ -31,6 +34,7 @@ class NationalBatchValidator
 
         $accepted = [];
         $statsOk  = [];
+        $states   = [];
         $issues   = [];
         $samples  = [];
         $note = function (string $k, int $id) use (&$issues, &$samples): void {
@@ -63,7 +67,8 @@ class NationalBatchValidator
                 }
 
                 $accepted[$id] = $item;
-                $statsOk[$id]  = self::statisticsValid($item['statistics'] ?? [], $home, $away, $id, $note);
+                $states[$id]   = self::statisticsState($item['statistics'] ?? [], $home, $away, $id, $note);
+                $statsOk[$id]  = in_array($states[$id], ['complete', 'partial'], true);
             }
         }
 
@@ -74,15 +79,21 @@ class NationalBatchValidator
             }
         }
 
-        return ['accepted' => $accepted, 'stats_ok' => $statsOk, 'issues' => $issues, 'samples' => $samples, 'finished_without_detail' => $finished];
+        $summary = ['complete' => 0, 'partial' => 0, 'empty' => 0, 'absent' => 0, 'invalid' => 0];
+        foreach ($states as $st) {
+            $summary[$st]++;
+        }
+
+        return ['accepted' => $accepted, 'stats_ok' => $statsOk, 'stats_state' => $states, 'stats_summary' => $summary, 'issues' => $issues, 'samples' => $samples, 'finished_without_detail' => $finished];
     }
 
-    private static function statisticsValid(array $statistics, int $home, int $away, int $id, callable $note): bool
+    /** @return 'complete'|'partial'|'empty'|'absent'|'invalid' */
+    private static function statisticsState(array $statistics, int $home, int $away, int $id, callable $note): string
     {
         if ($statistics === []) {
             $note('stats_absent', $id);
 
-            return false;
+            return 'absent';
         }
 
         $teams = array_map(static fn ($e) => (int) ($e['team']['id'] ?? 0), $statistics);
@@ -92,23 +103,43 @@ class NationalBatchValidator
         if (count($statistics) !== 2 || $teams !== $expect) {
             $note('stats_incomplete_teams', $id);
 
-            return false;
+            return 'invalid';
         }
 
+        $anyValue = false;
+        $keyPresent = [];   // "<team>|<type>" => true when a real value exists
         foreach ($statistics as $entry) {
+            $team = (int) ($entry['team']['id'] ?? 0);
             foreach ($entry['statistics'] ?? [] as $s) {
-                if (!in_array($s['type'] ?? '', self::KEY_TYPES, true)) {
-                    continue;
-                }
+                $type = $s['type'] ?? '';
                 $v = $s['value'] ?? null;
-                if ($v !== null && !is_int($v) && !(is_string($v) && ctype_digit($v))) {
+                if (in_array($type, self::KEY_TYPES, true) && $v !== null && !is_int($v) && !(is_string($v) && ctype_digit($v))) {
                     $note('stats_invalid_value', $id);
 
-                    return false;
+                    return 'invalid';
+                }
+                if ($v !== null && $v !== '') {
+                    $anyValue = true;
+                    $keyPresent[$team . '|' . $type] = true;
                 }
             }
         }
 
-        return true;
+        if (!$anyValue) {
+            $note('stats_empty', $id);
+
+            return 'empty';
+        }
+        foreach ([$home, $away] as $team) {
+            foreach (self::KEY_TYPES as $type) {
+                if (!isset($keyPresent[$team . '|' . $type])) {
+                    $note('stats_partial', $id);
+
+                    return 'partial';
+                }
+            }
+        }
+
+        return 'complete';
     }
 }
