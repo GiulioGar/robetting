@@ -100,6 +100,9 @@
     .rb-row__sc.is-live { color: #b3261e; }
     /* finished: central result block */
     .rb-result { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: .35rem; min-width: 5.2rem; padding: .3rem .8rem; border-radius: .7rem; background: #E4F1EA; color: #0f3d2c; font-size: 1.7rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+    .rb-result { flex-direction: column; gap: .25rem; }
+    .rb-result__main { display: flex; align-items: center; justify-content: center; gap: .35rem; }
+    .rb-result__ht { font-size: .7rem; font-weight: 500; line-height: 1; letter-spacing: 0; color: #5f8a75; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .rb-result__sep { color: #5f8a75; font-weight: 500; }
     .rb-result--na { background: #f1f4f2; color: #8a9a92; }
     .rb-row__vs { color: #8a9a92; font-weight: 500; font-size: .85rem; }

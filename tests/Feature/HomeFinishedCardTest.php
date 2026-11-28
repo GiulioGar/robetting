@@ -93,7 +93,7 @@ class HomeFinishedCardTest extends TestCase
         $card = $this->card($this->html(), $m);
 
         $this->assertStringContainsString('class="rb-result"', $card);
-        $this->assertMatchesRegularExpression('/data-testid="home-score"><span>3<\/span><span class="rb-result__sep" aria-hidden="true">–<\/span><span>2<\/span>/', $card);
+        $this->assertMatchesRegularExpression('/data-testid="home-score"><span class="rb-result__main"><span>3<\/span><span class="rb-result__sep" aria-hidden="true">–<\/span><span>2<\/span><\/span>/', $card);
         $this->assertStringContainsString('3 - 2', $card, 'screen-reader score');
         $this->assertSame(['total' => 5, 'verdict' => 'Over 2.5', 'home' => 3, 'away' => 2], $this->panel($card));
         $this->assertStringContainsString('width: 60.0%', $card);
@@ -107,6 +107,26 @@ class HomeFinishedCardTest extends TestCase
         // another threshold changes only the verdict
         $this->assertSame('Over 3.5', $this->panel($this->card($this->html('soglia=3.5'), $m))['verdict']);
         $this->assertSame('Over 4.5', $this->panel($this->card($this->html('soglia=4.5'), $m))['verdict']);
+    }
+
+    public function test_half_time_score_is_shown_small_under_the_result_only_when_both_values_exist(): void
+    {
+        $ht = $this->match('serie-a', 'finished', self::DAY . ' 12:00:00', 3, 2);
+        $ht->update(['home_score_ht' => 1, 'away_score_ht' => 0]);
+        $zero = $this->match('serie-a', 'finished', self::DAY . ' 13:00:00', 0, 0);
+        $zero->update(['home_score_ht' => 0, 'away_score_ht' => 0]);          // an explicit 0-0 at half time is real data
+        $half = $this->match('serie-a', 'finished', self::DAY . ' 14:00:00', 2, 1);
+        $half->update(['home_score_ht' => 1, 'away_score_ht' => null]);       // one side missing: nothing shown, never a zero
+        $none = $this->match('serie-a', 'finished', self::DAY . ' 15:00:00', 1, 0);
+
+        $html = $this->html();
+
+        $c = $this->card($html, $ht);
+        $this->assertStringContainsString('<small class="rb-result__ht" data-testid="home-ht" aria-label="Primo tempo 1 a 0">1T 1–0</small>', $c);
+        $this->assertLessThan(strpos($c, 'home-ht'), strpos($c, 'rb-result__main'), 'the half-time score sits below the result');
+        $this->assertStringContainsString('1T 0–0', $this->card($html, $zero));
+        $this->assertStringNotContainsString('home-ht', $this->card($html, $half));
+        $this->assertStringNotContainsString('home-ht', $this->card($html, $none));
     }
 
     public function test_both_zero_gives_an_empty_bar_without_division_and_a_real_zero_goal_match_is_valid(): void

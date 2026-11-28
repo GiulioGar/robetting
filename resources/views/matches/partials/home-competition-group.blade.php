@@ -58,7 +58,7 @@
             <div class="rb-row__team">{{ $logo('teams', $logoIds['teams'][$match->away_team_id] ?? null, $match->awayTeam->name) }}<span class="n">{{ $match->awayTeam->name }}</span></div>
             @if($showScoreCells)<div class="rb-row__sc{{ $hasLive ? ' is-live' : ' rb-row__vs' }}" data-testid="home-score-away">{{ $hasLive ? $match->current_away_score : '–' }}</div>@endif
             @if($isFinished)
-            <div class="rb-result{{ $hasScore ? '' : ' rb-result--na' }}" data-testid="home-score">@if($hasScore)<span>{{ $match->home_score_ft }}</span><span class="rb-result__sep" aria-hidden="true">–</span><span>{{ $match->away_score_ft }}</span>@else<span class="rb-result__sep">–</span>@endif</div>
+            <div class="rb-result{{ $hasScore ? '' : ' rb-result--na' }}" data-testid="home-score">@if($hasScore)<span class="rb-result__main"><span>{{ $match->home_score_ft }}</span><span class="rb-result__sep" aria-hidden="true">–</span><span>{{ $match->away_score_ft }}</span></span>@if($match->home_score_ht !== null && $match->away_score_ht !== null)<small class="rb-result__ht" data-testid="home-ht" aria-label="Primo tempo {{ $match->home_score_ht }} a {{ $match->away_score_ht }}">1T {{ $match->home_score_ht }}–{{ $match->away_score_ht }}</small>@endif @else<span class="rb-result__sep">–</span>@endif</div>
             @endif
         </div>
         <div class="rb-row__markets{{ $isFinished ? ' rb-row__markets--final' : '' }}">
