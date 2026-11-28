@@ -99,7 +99,8 @@ class HomeFinishedCardTest extends TestCase
         $this->assertStringContainsString('width: 60.0%', $card);
         $this->assertStringContainsString('width: 40.0%', $card);
         $this->assertStringContainsString('Totale goal', $card);
-        $this->assertStringContainsString('esito reale', $card);
+        $this->assertStringNotContainsString('<small>esito reale</small>', $card, 'redundant label removed');
+        $this->assertStringContainsString('Esito reale rispetto alla soglia', $card, 'kept as tooltip');
         $this->assertDoesNotMatchRegularExpression('/vincent|corrett|azzeccat|sbagliat|pronostic/i', $card, 'real outcome, never a winning prediction');
 
         $under = $this->match('serie-a', 'finished', self::DAY . ' 20:45:00', 1, 0);
