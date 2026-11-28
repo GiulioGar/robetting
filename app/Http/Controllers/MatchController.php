@@ -110,13 +110,16 @@ class MatchController extends Controller
         // match ids on a day with a lot of past matches, and keeps the blade
         // from ever needing to special-case a stale row left over from
         // before a match was played.
-        $scheduledMatchIds = $matches->where('status', 'scheduled')->pluck('id');
+        // UI phase 4.2: the read now covers every match of the day. A stored row is never rewritten after kickoff, so for live and
+        // finished matches it is still the ORIGINAL pre-match estimate; nothing is generated here (no retroactive prediction).
+        $kickoffs = $matches->pluck('kickoff_at', 'id');
         // Step 143 — a stored preview only counts as pre-match when it was generated BEFORE the kickoff of that match
         // (a row written after the kickoff, e.g. while the status still lags, is never shown as a pre-match probability).
-        $kickoffs = $matches->pluck('kickoff_at', 'id');
-        $predictions = $this->publicPredictions($scheduledMatchIds)->filter(
+        $predictions = $this->publicPredictions($matches->pluck('id'))->filter(
             fn (Prediction $p) => $kickoffs->get($p->match_id) !== null && $p->generated_at !== null && $p->generated_at->lt($kickoffs->get($p->match_id))
         );
+        // GOAL Over/Under 2.5 for the card: arithmetic on the lambdas of the stored row (same calculator and conditions as the Match page).
+        $goalOverUnder = $this->goalOverUnder25($predictions);
 
         // Homepage order: 1) UEFA club competitions, 2) top-5 leagues, 3) everything else (alphabetical).
         $competitionOrder = [
@@ -151,11 +154,41 @@ class MatchController extends Controller
             'nearestPrev' => $nearestPrev,
             'nearestNext' => $nearestNext,
             'predictions' => $predictions,
+            'goalOverUnder' => $goalOverUnder,
             'prevDate'   => $date->copy()->subDay()->format('Y-m-d'),
             'nextDate'   => $date->copy()->addDay()->format('Y-m-d'),
             'todayDate'  => $today->format('Y-m-d'),
             'isToday'    => $date->isSameDay($today),
         ]);
+    }
+
+    /**
+     * Over/Under 2.5 goals per match id from the persisted Candidate47 row (no DB, no feature builder). Same conditions as goalMarkets():
+     * the stored model must be Candidate47 and lambda3 present; otherwise (or on invalid inputs) the match simply has no GOAL entry.
+     *
+     * @param  Collection<int, Prediction>  $predictions  keyed by match_id
+     * @return array<int, array{over: float, under: float}>
+     */
+    private function goalOverUnder25(Collection $predictions): array
+    {
+        $out = [];
+        foreach ($predictions as $matchId => $p) {
+            if ($p->model_key !== PublicMatchPredictionService::MODEL_CANDIDATE_V2 || $p->lambda3 === null) {
+                continue;
+            }
+            $lh = (float) $p->lambda_home;
+            $la = (float) $p->lambda_away;
+            try {
+                $line = GoalMarketProbabilityCalculator::calculate($lh, $la, GoalMarketProbabilityCalculator::effectiveLambda3($lh, $la, (float) $p->lambda3))['total_goals']['2.5'] ?? null;
+            } catch (\InvalidArgumentException) {
+                continue;
+            }
+            if ($line !== null) {
+                $out[(int) $matchId] = ['over' => (float) $line['over'], 'under' => (float) $line['under']];
+            }
+        }
+
+        return $out;
     }
 
     /**

@@ -170,10 +170,8 @@ class MatchIndexDayNavigationTest extends TestCase
         $prevResponse->assertSee('1 - 1');
     }
 
-    // Step 1D — 4. finished: percentuali prediction non mostrate anche se
-    // esiste una public_latest (riga "stale" lasciata da prima che il match
-    // venisse giocato — scenario reale, non ipotetico).
-    public function test_finished_match_never_shows_prediction_even_with_stale_public_latest_row(): void
+    // UI phase 4.2: a finished match shows its ORIGINAL pre-match estimate (public_latest generated before kickoff), labelled "Pre-match".
+    public function test_finished_match_shows_the_original_prematch_prediction_labelled(): void
     {
         $match = $this->match('2026-11-21 18:00:00', 'finished', 2, 1);
         $this->predictionRow($match, [
@@ -186,7 +184,8 @@ class MatchIndexDayNavigationTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('2 - 1');
-        $response->assertDontSee('1 70%');
+        $response->assertSee('1 70%');
+        $response->assertSee('Pre-match');
     }
 
     public function test_empty_day_shows_no_matches_message(): void
@@ -323,7 +322,7 @@ class MatchIndexDayNavigationTest extends TestCase
         $response->assertSee('Previsione non disponibile');
     }
 
-    public function test_live_match_shows_current_score_and_never_a_prediction(): void
+    public function test_live_match_shows_current_score_and_the_original_prematch_prediction(): void
     {
         $match = $this->match('2026-11-21 18:00:00', 'live');
         $match->update(['current_home_score' => 2, 'current_away_score' => 0, 'live_minute' => 63, 'live_status' => '2H']);
@@ -335,7 +334,8 @@ class MatchIndexDayNavigationTest extends TestCase
         $response->assertSee('Live');
         $response->assertSee("63'", false);
         $response->assertSee('2 - 0');
-        $response->assertDontSee('1 60%');
+        $response->assertSee('1 60%');
+        $response->assertSee('Pre-match');
         $response->assertDontSee('Previsione non disponibile');
     }
 
