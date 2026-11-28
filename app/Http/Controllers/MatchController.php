@@ -118,7 +118,18 @@ class MatchController extends Controller
             fn (Prediction $p) => $kickoffs->get($p->match_id) !== null && $p->generated_at !== null && $p->generated_at->lt($kickoffs->get($p->match_id))
         );
 
-        $matchesByCompetition = $matches->groupBy(fn (FootballMatch $m) => $m->competition->name);
+        // Homepage order: 1) UEFA club competitions, 2) top-5 leagues, 3) everything else (alphabetical).
+        $competitionOrder = [
+            'uefa-champions-league', 'uefa-europa-league', 'uefa-conference-league',
+            'premier-league', 'serie-a', 'la-liga', 'bundesliga', 'ligue-1',
+        ];
+        $matchesByCompetition = $matches
+            ->groupBy(fn (FootballMatch $m) => $m->competition->name)
+            ->sortBy(function (Collection $group, string $name) use ($competitionOrder) {
+                $pos = array_search($group->first()->competition->slug, $competitionOrder, true);
+
+                return [$pos === false ? count($competitionOrder) : $pos, $name];
+            });
 
         $today = Carbon::now(self::DISPLAY_TIMEZONE)->startOfDay();
 

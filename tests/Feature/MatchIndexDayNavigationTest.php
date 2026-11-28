@@ -369,12 +369,34 @@ class MatchIndexDayNavigationTest extends TestCase
         \DB::disableQueryLog();
 
         $this->assertSame($few, $many, 'query count must not grow with the number of matches');
-        // groups ordered by their first kickoff: the cup (15:00) comes before Serie A (first match of the day is still the 20:45 one here)
-        $this->assertLessThan(strpos($html, 'data-competition="serie-a"'), strpos($html, 'data-competition="coppa-test"'));
+        // top-5 leagues come before other competitions, regardless of kickoff time
+        $this->assertLessThan(strpos($html, 'data-competition="coppa-test"'), strpos($html, 'data-competition="serie-a"'));
         $this->assertStringContainsString('https://media.api-sports.io/football/teams/492.png', $html);
         $this->assertStringContainsString('https://media.api-sports.io/football/leagues/135.png', $html);
         $this->assertStringContainsString(route('matches.show', $late), $html);
         $this->assertStringContainsString(route('matches.show', $early), $html);
+    }
+
+    public function test_competitions_are_ordered_uefa_then_top_leagues_then_others(): void
+    {
+        $country = Country::first();
+        $make = function (string $slug, string $name, string $time) use ($country) {
+            $c = Competition::create(['country_id' => $country->id, 'name' => $name, 'slug' => $slug, 'format' => 'cup', 'is_active' => true]);
+            $s = Season::create(['competition_id' => $c->id, 'name' => '2026/27', 'year_start' => 2026, 'year_end' => 2027]);
+            FootballMatch::create(['competition_id' => $c->id, 'season_id' => $s->id, 'home_team_id' => $this->home->id, 'away_team_id' => $this->away->id,
+                'kickoff_at' => Carbon::parse("2026-11-21 {$time}", 'Europe/Rome')->utc(), 'status' => 'scheduled']);
+        };
+        $make('zzz-other', 'Zzz Other', '10:00:00');
+        $make('uefa-conference-league', 'UEFA Conference Test', '21:00:00');
+        $make('uefa-champions-league', 'UEFA Champions Test', '22:00:00');
+        $this->match('2026-11-21 12:00:00'); // Serie A
+
+        $html = $this->get(route('home', ['date' => '2026-11-21']))->assertOk()->getContent();
+        $pos = fn (string $slug) => strpos($html, 'data-competition="'.$slug.'"');
+
+        $this->assertLessThan($pos('uefa-conference-league'), $pos('uefa-champions-league'));
+        $this->assertLessThan($pos('serie-a'), $pos('uefa-conference-league'));
+        $this->assertLessThan($pos('zzz-other'), $pos('serie-a'));
     }
 
     public function test_sidebar_has_tips_empty_state_and_empty_day_points_to_nearest_days(): void
