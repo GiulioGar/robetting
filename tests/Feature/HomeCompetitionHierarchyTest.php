@@ -80,6 +80,26 @@ class HomeCompetitionHierarchyTest extends TestCase
         $this->assertStringNotContainsString('data-testid="home-other"', $this->html(), 'no other competition: the block is hidden');
     }
 
+    public function test_competitions_sharing_a_name_stay_separate_and_the_main_league_is_not_swallowed_by_other_competitions(): void
+    {
+        // Same display name "Premier League": Ukraine's match is the EARLIEST of the day, England's comes later.
+        $this->match('ukraine-premier-league', 'Premier League', $this->country('Ukraine', 'UA'), self::DAY . ' 12:00:00');
+        $this->match('armenia-premier-league', 'Premier League', $this->country('Armenia', 'AM'), self::DAY . ' 15:00:00');
+        $eng = $this->match('premier-league', 'Premier League', $this->country('England', 'GB-ENG'), self::DAY . ' 16:00:00');
+        $this->match('serie-a', 'Serie A', $this->country('Italy', 'IT'), self::DAY . ' 18:00:00');
+
+        $html = $this->html();
+        $slugs = $this->slugs($html);
+        $other = substr($html, strpos($html, 'data-testid="home-other"'));
+
+        $this->assertSame(['premier-league', 'serie-a'], array_slice($slugs, 0, 2), 'England first among the main competitions, before Serie A');
+        $this->assertLessThan(strpos($html, 'data-testid="home-other"'), strpos($html, route('matches.show', $eng)));
+        $this->assertStringNotContainsString('data-competition="premier-league"', $other);
+        $this->assertStringContainsString('data-competition="ukraine-premier-league"', $other);
+        $this->assertStringContainsString('data-competition="armenia-premier-league"', $other);
+        $this->assertStringContainsString('2 nazioni · 2 competizioni · 2 partite', $html, 'the two foreign leagues are counted as separate competitions');
+    }
+
     public function test_main_groups_are_not_collapsible_and_stay_before_the_other_competitions_block(): void
     {
         $this->match('serie-a', 'Serie A', $this->country('Italy', 'IT'));

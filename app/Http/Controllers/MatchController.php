@@ -124,11 +124,13 @@ class MatchController extends Controller
             'premier-league', 'serie-a', 'la-liga', 'bundesliga', 'ligue-1',
         ];
         $matchesByCompetition = $matches
-            ->groupBy(fn (FootballMatch $m) => $m->competition->name)
-            ->sortBy(function (Collection $group, string $name) use ($competitionOrder) {
+            // Group by competition ID, never by name: different competitions share names (e.g. "Premier League" of England, Ukraine, Armenia)
+            // and a name-keyed group took the slug of whichever match came first, hiding the English league among "Altre competizioni".
+            ->groupBy(fn (FootballMatch $m) => $m->competition_id)
+            ->sortBy(function (Collection $group) use ($competitionOrder) {
                 $pos = array_search($group->first()->competition->slug, $competitionOrder, true);
 
-                return [$pos === false ? count($competitionOrder) : $pos, $name];
+                return [$pos === false ? count($competitionOrder) : $pos, $group->first()->competition->name];
             });
 
         $today = Carbon::now(self::DISPLAY_TIMEZONE)->startOfDay();
