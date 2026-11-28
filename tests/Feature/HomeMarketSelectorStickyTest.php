@@ -40,6 +40,16 @@ class HomeMarketSelectorStickyTest extends TestCase
         $this->assertStringNotContainsString('replaceState', $js);
         $this->assertStringNotContainsString('preventDefault', $js);
         $this->assertStringNotContainsString('XMLHttpRequest', $js);
-        $this->assertStringContainsString("nav.type !== 'navigate'", $js);   // back/forward and reload are left to the browser
+        $this->assertStringContainsString("navType !== 'navigate'", $js);   // reload and other navigations never inherit a stored anchor
+        $this->assertStringContainsString("'back_forward'", $js);            // back/forward has its own per-URL restore
+        $this->assertStringContainsString('saved.date !== dateOf(location.href)', $js);   // a different day never inherits the open groups
+    }
+
+    public function test_national_groups_carry_a_stable_key_and_the_main_competitions_are_not_collapsible(): void
+    {
+        $blade = file_get_contents(resource_path('views/matches/index.blade.php'));
+
+        $this->assertStringContainsString('data-country="{{ \Illuminate\Support\Str::slug($country[\'name\']) }}"', $blade);
+        $this->assertStringContainsString('details.rb-country[data-country]', file_get_contents(public_path('js/robetting-market-sticky.js')));
     }
 }

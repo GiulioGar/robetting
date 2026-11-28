@@ -405,7 +405,7 @@
         </summary>
         <div class="rb-other__body">
             @foreach($homeOther['countries'] as $country)
-            <details class="rb-country" data-testid="home-country">
+            <details class="rb-country" data-testid="home-country" data-country="{{ \Illuminate\Support\Str::slug($country['name']) }}">
                 <summary class="rb-country__summary">
                     @if($country['flag'])<img class="rb-flag" src="{{ $country['flag'] }}" alt="" width="22" height="16" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">@endif
                     <span class="rb-country__name">{{ $country['name'] }}</span>
