@@ -183,6 +183,73 @@
     .rb-side li a { color: var(--rb-green); text-decoration: none; } .rb-side li a:hover { text-decoration: underline; }
     @media (min-width: 992px) { .rb-home aside.rb-home__aside { position: sticky; top: .75rem; align-self: flex-start; } }
     .rb-home__aside .rb-side:first-child { margin-top: 0; }
+    /* Odds observatory (Fase 6A.3): ultra compact table in the sidebar; rows scroll inside it (manual only), header/filters/notes stay outside the scroll. */
+    /* The sidebar with the box stays sticky only when the viewport is tall enough to show it whole; otherwise it scrolls with the page so nothing is unreachable. */
+    @media (min-width: 992px) and (max-height: 799.98px) { .rb-home aside.rb-home__aside--tall { position: static; } }
+    .rb-obs { container: obs / inline-size; --obs-bg: #092B24; --obs-card: #12392E; --obs-line: #285044; --obs-text: #eaf5ef; --obs-muted: #9bb9ad; --obs-accent: #5fd0a0; --w3: 2.45rem; --w2: 3.1rem; --og: .15rem;
+        background: var(--obs-bg); color: var(--obs-text); border: 1px solid var(--obs-line); border-radius: .75rem; padding: .65rem .6rem .6rem; margin-bottom: .85rem; }
+    .rb-obs__head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .4rem; }
+    .rb-obs__head h2 { margin: 0; font-size: .95rem; font-weight: 700; color: #fff; }
+    .rb-obs__head p { margin: 0; font-size: .58rem; letter-spacing: .1em; text-transform: uppercase; color: var(--obs-accent); font-weight: 600; white-space: nowrap; }
+    .rb-obs__ctl { display: grid; gap: .3rem; margin-bottom: .3rem; }
+    .rb-obs__ctl[hidden] { display: none; }
+    .rb-obs__select { width: 100%; min-width: 0; font: inherit; font-size: .72rem; font-weight: 600; color: #fff; background: var(--obs-card); color-scheme: dark; border: 1px solid var(--obs-line); border-radius: .5rem; padding: .3rem .45rem; }
+    .rb-obs__tabs { display: flex; gap: .25rem; padding: .15rem; background: var(--obs-card); border: 1px solid var(--obs-line); border-radius: .5rem; }
+    .rb-obs__tab { flex: 1 1 0; min-width: 0; border: 0; background: transparent; color: var(--obs-muted); font: inherit; font-size: .72rem; font-weight: 600; padding: .26rem .2rem; border-radius: .38rem; cursor: pointer; }
+    .rb-obs__tab:hover { color: #fff; }
+    .rb-obs__tab.is-on { background: var(--obs-bg); color: #fff; box-shadow: inset 0 0 0 1px var(--obs-line); }
+    .rb-obs__tab:focus-visible, .rb-obs__select:focus-visible, .rb-obs__fixture:focus-visible, .rb-obs__list:focus-visible { outline: 2px solid var(--obs-accent); outline-offset: 2px; }
+    .rb-obs__scroll { position: relative; }
+    .rb-obs__list { max-height: 21.6rem; overflow-y: auto; overscroll-behavior: auto; scrollbar-width: thin; scrollbar-color: var(--obs-line) transparent; scrollbar-gutter: stable; border-radius: .4rem; }
+    .rb-obs__scroll:not(.is-end):has([data-obs-more]:not([hidden]))::after { content: ""; position: absolute; left: 0; right: 0; bottom: 1.15rem; height: 1.4rem; pointer-events: none; background: linear-gradient(to bottom, rgba(9,43,36,0), var(--obs-bg)); }
+    .rb-obs__cols { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: .4rem; padding: .15rem .3rem .2rem; background: var(--obs-bg); border-bottom: 1px solid var(--obs-line); font-size: .56rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: var(--obs-muted); }
+    .rb-obs:not(.is-js) .rb-obs__cols { display: none; }
+    .rb-obs__colset { display: none; gap: var(--og); text-align: center; letter-spacing: .02em; }
+    .rb-obs__colset i { font-style: normal; min-width: 0; white-space: nowrap; }
+    .rb-obs[data-market="1x2"] [data-obs-cols="1x2"] { display: grid; grid-template-columns: repeat(3, var(--w3)); }
+    .rb-obs[data-market="ou25"] [data-obs-cols="ou25"] { display: grid; grid-template-columns: repeat(2, var(--w2)); }
+    .rb-obs__ev { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .4rem; row-gap: .05rem; min-width: 0; padding: .22rem .3rem .26rem; border-bottom: 1px solid var(--obs-line); }
+    .rb-obs__ev[hidden] { display: none; }
+    .rb-obs__meta { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .25rem; min-width: 0; font-size: .58rem; line-height: 1.25; color: var(--obs-muted); }
+    .rb-obs__comp { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+    .rb-obs__meta time { flex: none; white-space: nowrap; }
+    .rb-obs__meta time b { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .rb-obs__fixture { grid-column: 1; grid-row: 2; display: flex; align-items: center; gap: .25rem; min-width: 0; color: inherit; text-decoration: none; border-radius: .3rem; }
+    .rb-obs__fixture:hover .rb-obs__name { text-decoration: underline; text-underline-offset: 2px; }
+    .rb-obs__team { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: .25rem; }
+    .rb-obs__team .rb-lg { width: 19px; height: 19px; font-size: .5rem; background: #1b4a3b; border-color: var(--obs-line); color: #cfeadd; }
+    .rb-obs__team .rb-lg.ok { background: #fff; }
+    .rb-obs__dash { flex: none; color: var(--obs-muted); font-size: .7rem; }
+    .rb-obs__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .7rem; font-weight: 600; line-height: 1.2; color: #fff; }
+    .rb-obs__mkt { display: contents; }
+    .rb-obs.is-js[data-market="1x2"] [data-obs-panel="ou25"], .rb-obs.is-js[data-market="ou25"] [data-obs-panel="1x2"] { display: none; }
+    .rb-obs__odds { grid-column: 2; grid-row: 2 / span 2; align-self: center; display: grid; align-items: center; gap: var(--og); }
+    .rb-obs__odds--3 { grid-template-columns: repeat(3, var(--w3)); } .rb-obs__odds--2 { grid-template-columns: repeat(2, var(--w2)); }
+    .rb-obs__odd { display: block; text-align: center; background: var(--obs-card); border-radius: .3rem; padding: .07rem 0; min-width: 0; white-space: nowrap; font-size: .78rem; line-height: 1.2; }
+    .rb-obs__odd strong { font-size: .78rem; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; }
+    .rb-obs__odd small { display: none; font-size: .54rem; color: var(--obs-muted); margin-right: .2rem; }
+    .rb-obs__nil { grid-column: 1 / -1; text-align: center; color: var(--obs-muted); font-size: .8rem; }
+    .rb-obs__src { grid-column: 1; grid-row: 3; align-self: center; min-width: 0; font-size: .58rem; line-height: 1.3; color: var(--obs-muted); overflow-wrap: break-word; }
+    .rb-obs__src b { color: var(--obs-text); font-weight: 600; }
+    .rb-obs__na { font-style: italic; }
+    /* Without JS both markets are shown one under the other, labelled inline. */
+    .rb-obs:not(.is-js) .rb-obs__mkt { display: block; grid-column: 1 / -1; margin-top: .15rem; }
+    .rb-obs:not(.is-js) .rb-obs__odds { justify-content: end; } .rb-obs:not(.is-js) .rb-obs__odd small { display: inline; }
+    .rb-obs:not(.is-js) .rb-obs__odds--3, .rb-obs:not(.is-js) .rb-obs__odds--2 { grid-template-columns: repeat(auto-fit, minmax(3rem, max-content)); }
+    .rb-obs__empty { font-size: .8rem; color: var(--obs-muted); background: var(--obs-card); border: 1px dashed var(--obs-line); border-radius: .5rem; padding: .7rem; text-align: center; }
+    .rb-obs__more { text-align: center; font-size: .62rem; font-weight: 600; color: var(--obs-muted); padding-top: .2rem; }
+    .rb-obs__more [data-obs-more] { color: var(--obs-accent); }
+    .rb-obs__foot { margin-top: .4rem; padding-top: .35rem; border-top: 1px solid var(--obs-line); }
+    .rb-obs__foot p { margin: 0 0 .15rem; font-size: .56rem; line-height: 1.3; color: var(--obs-muted); } .rb-obs__foot p:last-child { margin-bottom: 0; }
+    .rb-obs__legal strong { display: inline-block; margin-right: .3rem; padding: 0 .3rem; border: 1px solid var(--obs-muted); border-radius: .3rem; color: var(--obs-text); font-size: .58rem; }
+    /* Narrow box: the match takes the full row and the quotes move beside the source line below it (only when the names would otherwise be unreadable). */
+    @container obs (max-width: 19.5rem) {
+        .rb-obs__scroll { --w3: 2rem; --w2: 2.8rem; --og: .12rem; }
+        .rb-obs__odd { padding: .02rem 0; } .rb-obs__odd strong { font-size: .76rem; line-height: 1.15; }
+        .rb-obs__fixture { grid-column: 1 / -1; }
+        .rb-obs__odds { grid-column: 2; grid-row: 3; }
+    }
+    @media (max-width: 359.98px) { .rb-obs { padding: .6rem .45rem .55rem; } .rb-obs__head p { font-size: .52rem; letter-spacing: .05em; } }
     .rb-other { background: #fff; border: 1px solid var(--rb-line); border-radius: .75rem; margin-bottom: 1rem; box-shadow: 0 1px 2px rgba(20,57,43,.05); overflow: hidden; }
     .rb-other__summary, .rb-country__summary { display: flex; align-items: center; gap: .6rem; cursor: pointer; list-style: none; user-select: none; }
     .rb-other__summary::-webkit-details-marker, .rb-country__summary::-webkit-details-marker { display: none; }
@@ -353,12 +420,15 @@
 
 </div>{{-- /home-main --}}
 
-<aside class="rb-home__aside" data-testid="home-sidebar">
+<aside class="rb-home__aside{{ ($oddsObservatory ?? null) !== null ? ' rb-home__aside--tall' : '' }}" data-testid="home-sidebar">
     <section class="rb-side" data-testid="home-tips">
         <h2><img src="{{ asset('images/robetting.png') }}" alt="" width="40" height="40">Ultimi consigli ROBETTING</h2>
         {{-- No tips/analyses store exists yet: honest empty state (no generated or invented content). --}}
         <div class="rb-side__empty" data-testid="home-tips-empty">Nessun consiglio pubblicato al momento. Le analisi disponibili sono nelle pagine delle singole partite.</div>
     </section>
+    @if(($oddsObservatory ?? null) !== null)
+        @include('matches.partials.home-odds-observatory')
+    @endif
 </aside>
 </div>{{-- /grid --}}
 
@@ -371,5 +441,8 @@
 </div>{{-- /rb-home --}}
 
 <script src="{{ asset('js/robetting-calendar.js') }}?v={{ @filemtime(public_path('js/robetting-calendar.js')) }}" defer></script>
+@if(($oddsObservatory ?? null) !== null)
+<script src="{{ asset('js/robetting-odds.js') }}?v={{ @filemtime(public_path('js/robetting-odds.js')) }}" defer></script>
+@endif
 
 @endsection

@@ -25,6 +25,7 @@ use App\Services\Analytics\TeamTimeDecayedPerformanceCalculator;
 use App\Models\Prediction;
 use App\Services\Matches\HomeFinishedMarketResolver;
 use App\Services\Matches\MatchMarketOddsBuilder;
+use App\Services\Odds\HomeOddsObservatory;
 use App\Services\Odds\MarketConsensusService;
 use App\Services\Odds\ModelMarketDiagnostics;
 use App\Services\Matches\PreferredMatchStatisticResolver;
@@ -78,6 +79,12 @@ class MatchController extends Controller
         };
     }
     private const DISPLAY_TIMEZONE = 'Europe/Rome';
+
+    /** Homepage order of the competitions: 1) UEFA club competitions, 2) top-5 leagues, then everything else (also used by the odds observatory). */
+    public const COMPETITION_ORDER = [
+        'uefa-champions-league', 'uefa-europa-league', 'uefa-conference-league',
+        'premier-league', 'serie-a', 'la-liga', 'bundesliga', 'ligue-1',
+    ];
 
     /**
      * Day-by-day match index (Struttura portale, Step 1A). DB-only, no API
@@ -134,10 +141,7 @@ class MatchController extends Controller
         $finishedMarket = app(HomeFinishedMarketResolver::class)->resolve($matches, $market);
 
         // Homepage order: 1) UEFA club competitions, 2) top-5 leagues, 3) everything else (alphabetical).
-        $competitionOrder = [
-            'uefa-champions-league', 'uefa-europa-league', 'uefa-conference-league',
-            'premier-league', 'serie-a', 'la-liga', 'bundesliga', 'ligue-1',
-        ];
+        $competitionOrder = self::COMPETITION_ORDER;
         $matchesByCompetition = $matches
             // Group by competition ID, never by name: different competitions share names (e.g. "Premier League" of England, Ukraine, Armenia)
             // and a name-keyed group took the slug of whichever match came first, hiding the English league among "Altre competizioni".
@@ -159,10 +163,14 @@ class MatchController extends Controller
             $nearestNext = $next ? Carbon::parse($next, 'UTC')->setTimezone(self::DISPLAY_TIMEZONE)->format('Y-m-d') : null;
         }
 
+        // Sidebar "Osservatorio Quote" (feature flag): stored snapshots only. Its crests are resolved in the SAME logo read as the day's matches.
+        $oddsObservatory = config('odds-observatory.enabled') ? app(HomeOddsObservatory::class)->build() : null;
+
         return view('matches.index', [
             'date'       => $date,
             'matchesByCompetition' => $matchesByCompetition,
-            'logoIds'    => $this->logoIdsFor($matches),
+            'logoIds'    => $this->logoIdsFor($oddsObservatory === null ? $matches : $matches->concat($oddsObservatory['events'])),
+            'oddsObservatory' => $oddsObservatory,
             'nearestPrev' => $nearestPrev,
             'nearestNext' => $nearestNext,
             'predictions' => $predictions,
