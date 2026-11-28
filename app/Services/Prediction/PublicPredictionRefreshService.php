@@ -3,8 +3,10 @@
 namespace App\Services\Prediction;
 
 use App\Models\FootballMatch;
+use App\Services\Prediction\StatPreview\MatchStatPreviewService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -37,6 +39,10 @@ class PublicPredictionRefreshService
      */
     public static ?\Closure $uefaCandidateServiceFactory = null;
 
+    private ?MatchStatPreviewService $statPreviews = null;
+    /** @var array<string, int> */
+    private array $statPreviewCounts = [];
+
     private ?CandidateModelService $uefaCandidateService = null;
     private bool $uefaCandidateServiceResolved = false;
 
@@ -67,12 +73,38 @@ class PublicPredictionRefreshService
             'errors'        => 0,
         ];
 
+        $this->statPreviewCounts = [];
         foreach ($matches as $match) {
             $counts['eligible']++;
             $this->processMatch($match, $now, $counts, isset($uefaIds[$match->id]));
+            // Statistical-family previews (match_stat_previews): independent of the 1X2 outcome above and fully isolated from it.
+            $this->refreshStatPreviews($match, $now);
+        }
+        if ($this->statPreviewCounts !== []) {
+            Log::info('public refresh: stat previews ' . json_encode($this->statPreviewCounts));
         }
 
         return $counts;
+    }
+
+    /** Outcome counts of the last refresh()'s stat previews (e.g. ['created' => 8, 'skipped_today' => 4]); not part of the 1X2 counts. */
+    public function lastStatPreviewCounts(): array
+    {
+        return $this->statPreviewCounts;
+    }
+
+    /** Never throws: a failure of the previews must not turn a good 1X2 refresh into an error. */
+    private function refreshStatPreviews(FootballMatch $match, CarbonImmutable $now): void
+    {
+        try {
+            $this->statPreviews ??= app(MatchStatPreviewService::class);
+            foreach ($this->statPreviews->refreshForMatch($match, $now) as $outcome) {
+                $this->statPreviewCounts[$outcome] = ($this->statPreviewCounts[$outcome] ?? 0) + 1;
+            }
+        } catch (Throwable $e) {
+            Log::warning("public refresh: stat previews failed for match {$match->id}: {$e->getMessage()}");
+            $this->statPreviewCounts['error'] = ($this->statPreviewCounts['error'] ?? 0) + 1;
+        }
     }
 
     /**
