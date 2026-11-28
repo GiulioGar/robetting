@@ -36,6 +36,8 @@ use App\Services\Prediction\Yellows\YellowsModelService;
 use App\Services\Prediction\Sot\SotModelService;
 use App\Services\Prediction\GoalMarketProbabilityCalculator;
 use App\Services\Prediction\PublicMatchPredictionService;
+use App\Services\Prediction\StatFamilyScope;
+use App\Services\Prediction\StatPreview\MatchStatPreviewService;
 use App\Services\Prediction\PublicPredictionRefreshService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -118,8 +120,13 @@ class MatchController extends Controller
         $predictions = $this->publicPredictions($matches->pluck('id'))->filter(
             fn (Prediction $p) => $kickoffs->get($p->match_id) !== null && $p->generated_at !== null && $p->generated_at->lt($kickoffs->get($p->match_id))
         );
-        // GOAL Over/Under 2.5 for the card: arithmetic on the lambdas of the stored row (same calculator and conditions as the Match page).
-        $goalOverUnder = $this->goalOverUnder25($predictions);
+        // Selected market (validated GET parameters, safe fallback) and its Over/Under per match: GOAL = arithmetic on the lambdas of the stored
+        // row; the statistical families = ONE aggregated read of match_stat_previews. No feature builder, no per-match query.
+        $market = $this->resolveMarket($request);
+        $marketData = $market['family'] === null
+            ? $this->goalOverUnder($predictions, $market['line'])
+            : $this->statMarketOverUnder($matches, $market['family'], $market['line']);
+        $marketActual = $market['family'] === null ? [] : $this->statMarketActual($matches, $marketData, $market['family'], $market['line']);
 
         // Homepage order: 1) UEFA club competitions, 2) top-5 leagues, 3) everything else (alphabetical).
         $competitionOrder = [
@@ -154,7 +161,9 @@ class MatchController extends Controller
             'nearestPrev' => $nearestPrev,
             'nearestNext' => $nearestNext,
             'predictions' => $predictions,
-            'goalOverUnder' => $goalOverUnder,
+            'market' => $market,
+            'marketData' => $marketData,
+            'marketActual' => $marketActual,
             'prevDate'   => $date->copy()->subDay()->format('Y-m-d'),
             'nextDate'   => $date->copy()->addDay()->format('Y-m-d'),
             'todayDate'  => $today->format('Y-m-d'),
@@ -162,14 +171,117 @@ class MatchController extends Controller
         ]);
     }
 
+    /** Home market selector: key => label (selector), short label (column header), statistical family (null = GOAL, computed from the 1X2 lambdas). */
+    private const MARKETS = [
+        'goal'   => ['label' => 'GOAL',              'short' => 'GOAL',        'family' => null],
+        'corner' => ['label' => 'Corner',            'short' => 'Corner',      'family' => 'corner'],
+        'sot'    => ['label' => 'Tiri in porta',     'short' => 'Tiri in porta', 'family' => 'sot'],
+        'falli'  => ['label' => 'Falli',             'short' => 'Falli',       'family' => 'fouls'],
+        'gialli' => ['label' => 'Cartellini gialli', 'short' => 'Gialli',      'family' => 'yellows'],
+    ];
+    private const GOAL_DEFAULT_LINE = 2.5;
+    /** A preview whose teams have fewer valid matches than this in the last-10 window is flagged "storico limitato". */
+    private const LIMITED_HISTORY_N10 = 5;
+
     /**
-     * Over/Under 2.5 goals per match id from the persisted Candidate47 row (no DB, no feature builder). Same conditions as goalMarkets():
-     * the stored model must be Candidate47 and lambda3 present; otherwise (or on invalid inputs) the match simply has no GOAL entry.
+     * Validated ?mercato / ?soglia (anything unknown or unsupported falls back to GOAL / the market default line).
+     *
+     * @return array{key: string, label: string, short: string, family: ?string, line: float, default_line: float, lines: list<float>, options: array<string, array{label: string, default_line: float}>}
+     */
+    private function resolveMarket(Request $request): array
+    {
+        $key = $request->query('mercato');
+        $key = is_string($key) && isset(self::MARKETS[$key]) ? $key : 'goal';
+        $def = self::MARKETS[$key];
+        $lines = $def['family'] === null
+            ? GoalMarketProbabilityCalculator::TOTAL_LINES
+            : array_map('floatval', (array) config('stat-previews.lines.' . $def['family'], []));
+        $default = $def['family'] === null ? self::GOAL_DEFAULT_LINE : (MatchStatPreviewService::mainLine($def['family']) ?? ($lines[0] ?? self::GOAL_DEFAULT_LINE));
+        $raw = $request->query('soglia');
+        $line = is_string($raw) && is_numeric($raw) && in_array((float) $raw, $lines, true) ? (float) $raw : $default;
+
+        $options = [];
+        foreach (self::MARKETS as $k => $o) {
+            $options[$k] = ['label' => $o['label'], 'default_line' => $o['family'] === null ? self::GOAL_DEFAULT_LINE : (MatchStatPreviewService::mainLine($o['family']) ?? 0.0)];
+        }
+
+        return ['key' => $key, 'label' => $def['label'], 'short' => $def['short'], 'family' => $def['family'], 'line' => $line, 'default_line' => $default, 'lines' => $lines, 'options' => $options];
+    }
+
+    /**
+     * Over/Under of a statistical family per match id, ONE aggregated read (match_stat_previews). Only previews that are usable are returned:
+     * available, generated BEFORE the match's current kickoff and for that same kickoff, not stale for a match that has not started,
+     * competition still supported, and the requested line stored. Unavailable / obsolete / post-kickoff rows simply give no entry.
+     *
+     * @param  Collection<int, FootballMatch>  $matches
+     * @return array<int, array{over: float, under: float, scope: string, limited: bool}>
+     */
+    private function statMarketOverUnder(Collection $matches, string $family, float $line): array
+    {
+        $rows = MatchStatPreviewService::forMatches($matches->pluck('id'), [$family]);
+        $now = Carbon::now();
+        $out = [];
+        foreach ($matches as $m) {
+            $p = $rows[$m->id][$family] ?? null;
+            if ($p === null || ! $p->isAvailable() || $m->kickoff_at === null || $p->generated_at === null
+                || ! $p->generated_at->lt($m->kickoff_at) || $p->isForDifferentKickoff($m->kickoff_at)
+                || $p->isStale($now, $m->status !== 'scheduled')
+                || StatFamilyScope::resolve($m->competition?->slug) === null) {
+                continue;
+            }
+            $l = $p->totalLine($line);
+            if ($l === null) {
+                continue;
+            }
+            $f = (array) ($p->meta_json['features'] ?? []);
+            $n = [$f['h_n10'] ?? $f['h_ny10'] ?? null, $f['a_n10'] ?? $f['a_ny10'] ?? null];
+            $out[(int) $m->id] = ['over' => $l['over'], 'under' => $l['under'], 'scope' => (string) $p->scope,
+                'limited' => ! in_array(null, $n, true) && min($n) < self::LIMITED_HISTORY_N10];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Actual outcome (true = Over, false = Under) of the selected statistical market for FINISHED matches that show a preview, from the REAL
+     * statistics only. Missing data is never zero: any null side - or a 0+0 total, which in these feeds means "not recorded" - gives no outcome.
+     *
+     * @param  Collection<int, FootballMatch>  $matches
+     * @param  array<int, array>  $marketData
+     * @return array<int, bool>
+     */
+    private function statMarketActual(Collection $matches, array $marketData, string $family, float $line): array
+    {
+        $columns = ['corner' => ['home_corners', 'away_corners'], 'sot' => ['home_shots_on_target', 'away_shots_on_target'],
+            'fouls' => ['home_fouls', 'away_fouls'], 'yellows' => ['home_yellow_cards', 'away_yellow_cards']][$family] ?? null;
+        $finished = $matches->filter(fn (FootballMatch $m) => $m->status === 'finished' && isset($marketData[$m->id]))->pluck('id');
+        if ($columns === null || $finished->isEmpty()) {
+            return [];
+        }
+
+        $stats = PreferredMatchStatisticResolver::forMatchIds($finished);   // statistics of the finished matches only, one batched read
+        $out = [];
+        foreach ($finished as $id) {
+            $s = $stats->get($id);
+            $home = $s?->{$columns[0]};
+            $away = $s?->{$columns[1]};
+            if ($home === null || $away === null || ((int) $home + (int) $away) === 0) {
+                continue;
+            }
+            $out[(int) $id] = ((int) $home + (int) $away) > $line;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Over/Under of GOAL for the selected line per match id from the persisted Candidate47 row (no DB, no feature builder). Same conditions as
+     * goalMarkets(): the stored model must be Candidate47 and lambda3 present; otherwise (or on invalid inputs) the match simply has no GOAL entry.
      *
      * @param  Collection<int, Prediction>  $predictions  keyed by match_id
      * @return array<int, array{over: float, under: float}>
      */
-    private function goalOverUnder25(Collection $predictions): array
+    private function goalOverUnder(Collection $predictions, float $totalLine): array
     {
         $out = [];
         foreach ($predictions as $matchId => $p) {
@@ -179,7 +291,7 @@ class MatchController extends Controller
             $lh = (float) $p->lambda_home;
             $la = (float) $p->lambda_away;
             try {
-                $line = GoalMarketProbabilityCalculator::calculate($lh, $la, GoalMarketProbabilityCalculator::effectiveLambda3($lh, $la, (float) $p->lambda3))['total_goals']['2.5'] ?? null;
+                $line = GoalMarketProbabilityCalculator::calculate($lh, $la, GoalMarketProbabilityCalculator::effectiveLambda3($lh, $la, (float) $p->lambda3))['total_goals'][number_format($totalLine, 1, '.', '')] ?? null;
             } catch (\InvalidArgumentException) {
                 continue;
             }

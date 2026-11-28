@@ -40,6 +40,14 @@
     // Weekly calendar: 7 days = two before, today, four after. A date outside that window (direct URL / date picker) gets the same
     // shape around itself (two before, four after), so the selected day is always inside the window.
     $selectedYmd = $date->format('Y-m-d');
+    // Market selection survives calendar navigation: non-default market / threshold are appended to every home link.
+    $mkParams = array_filter([
+        'mercato' => $market['key'] !== 'goal' ? $market['key'] : null,
+        'soglia'  => $market['line'] !== $market['default_line'] ? number_format($market['line'], 1, '.', '') : null,
+    ]);
+    $mkUrl = function (string $key, float $line, float $default) use ($selectedYmd) {
+        return route('home', array_filter(['date' => $selectedYmd, 'mercato' => $key !== 'goal' ? $key : null, 'soglia' => $line !== $default ? number_format($line, 1, '.', '') : null]));
+    };
     $todayStart  = \Carbon\Carbon::createFromFormat('!Y-m-d', $todayDate, $date->getTimezone());
     $initStart   = $todayStart->copy()->subDays(2);
     $calStart    = ($selectedYmd >= $initStart->format('Y-m-d') && $selectedYmd <= $todayStart->copy()->addDays(4)->format('Y-m-d')) ? $initStart : $date->copy()->startOfDay()->subDays(2);
@@ -71,9 +79,14 @@
     .rb-cols + .rb-row { border-top: 1px solid var(--rb-line); }
     .rb-row:hover { background: #f3f8f5; box-shadow: inset 3px 0 0 rgba(22,128,74,.35); }
     .rb-row:focus-visible { outline: 2px solid var(--rbp-green-stat); outline-offset: -2px; background: #f3f8f5; }
-    .rb-cols { display: flex; justify-content: flex-end; gap: var(--rb-mgap); padding: .55rem calc(var(--rb-pad) + 1rem + var(--rb-gap)) .15rem var(--rb-pad); background: #fff; font-size: .66rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #7b8c84; }
+    .rb-cols { display: flex; justify-content: flex-end; gap: var(--rb-mgap); padding: .55rem calc(var(--rb-pad) + 1rem + var(--rb-gap)) .5rem var(--rb-pad); background: #fff; font-size: .66rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #7b8c84; }
     .rb-cols span { text-align: center; white-space: nowrap; }
-    .rb-cols__x12 { width: var(--rb-x12); } .rb-cols__goal { width: var(--rb-goal); }
+    .rb-cols { align-items: flex-start; }
+    .rb-cols__x12, .rb-cols__market { display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+    .rb-cols__flags { display: flex; gap: .25rem; letter-spacing: 0; text-transform: none; }
+    .rb-flag--common { display: none; }
+    .rb-mkt__tag--limited { background: #fdecc8; border-color: #f0d28a; color: #7a5200; }
+    .rb-cols__x12 { width: var(--rb-x12); } .rb-cols__market { width: var(--rb-goal); }
     .rb-row__time { font-weight: 500; color: #5b6f66; font-size: .875rem; font-variant-numeric: tabular-nums; }
     .rb-pill { display: inline-flex; align-items: center; gap: .3rem; margin-top: .2rem; padding: 0 .5rem; border-radius: 999px; font-size: .68rem; font-weight: 600; background: #e3ebe7; color: #2c4a3d; white-space: nowrap; }
     .rb-pill--live { background: #fdeceb; color: #b3261e; } .rb-pill--live::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: #d93025; flex: 0 0 auto; }
@@ -93,7 +106,7 @@
     .rb-mkt { position: relative; display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
     .rb-mkt--x12 { width: var(--rb-x12); }
     /* desktop/tablet: the column titles live in .rb-cols; per-match head keeps only the tags (Pre-match / Sperimentale), floated above the cells */
-    .rb-mkt__head { position: absolute; top: -.9rem; right: 0; display: flex; align-items: center; gap: .3rem; }
+    .rb-mkt__head { position: absolute; top: -.9rem; left: 0; display: flex; align-items: center; gap: .3rem; }
     .rb-mkt__name, .rb-panel__label, .rb-panel__head { display: none; }
     .rb-mkt__name { font-size: .66rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #7b8c84; }
     .rb-mkt__tag { padding: 0 .35rem; border-radius: .25rem; background: var(--rb-soft); border: 1px solid var(--rb-line); font-size: .62rem; font-weight: 600; color: #35574a; white-space: nowrap; }
@@ -107,7 +120,7 @@
     .rb-cell--top .rb-cell__v { color: #14733f; font-weight: 700; } .rb-cell--top .rb-cell__bar i { background: #16804A; }
     .rb-cell--actual { border-color: #16804A; background: #f3faf6; }
     /* Market panel (GOAL today; same structure - label, two/three options, proportional bar - for the future statistical markets) */
-    .rb-panel { display: flex; flex-direction: column; justify-content: center; gap: .4rem; width: var(--rb-goal); padding: .5rem .65rem; border-radius: .6rem; background: #EAF3EE; min-width: 0; }
+    .rb-panel { position: relative; display: flex; flex-direction: column; justify-content: center; gap: .4rem; width: var(--rb-goal); padding: .5rem .65rem; border-radius: .6rem; background: #EAF3EE; min-width: 0; }
     .rb-panel__head { align-items: center; flex-wrap: wrap; gap: .2rem .4rem; }
     .rb-panel__label { font-size: .66rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #2f5a49; }
     .rb-panel .rb-mkt__tag { background: #fff; }
@@ -119,6 +132,22 @@
     .rb-opt--actual { border-color: #16804A; background: #fff; }
     .rb-panel__bar { display: flex; gap: 2px; height: 5px; }
     .rb-panel__bar i { display: block; height: 100%; min-width: 3px; border-radius: 3px; background: #b8c5be; } .rb-panel__bar i.is-top { background: #16804A; }
+    .rb-panel__flags { position: absolute; top: -.9rem; right: 0; display: flex; gap: .25rem; white-space: nowrap; }
+    .rb-panel--na .rb-panel__head { display: flex; }
+    .rb-mkt--na { justify-content: center; }
+    .rb-mk { display: grid; gap: .65rem; margin: 0 0 1rem; padding: .8rem 1rem .85rem; background: #fff; border: 1px solid #cfdcd5; border-radius: .75rem; box-shadow: 0 1px 3px rgba(20,57,43,.08); }
+    .rb-mk__row { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .9rem; min-width: 0; }
+    .rb-mk__title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.2; color: var(--rb-green); }
+    .rb-mk__lbl { font-size: .7rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #6b7d75; }
+    .rb-mk__seg, .rb-mk__chips { display: flex; gap: .4rem; min-width: 0; }
+    .rb-mk__seg { flex-wrap: wrap; }
+    .rb-mk__chips { flex-wrap: nowrap; }
+    .rb-mk__btn, .rb-mk__chip { display: inline-block; border: 1px solid #cfdcd5; background: #fff; color: #2c4a3d; font-weight: 600; line-height: 1.2; text-decoration: none; transition: background-color .12s ease, border-color .12s ease, color .12s ease; }
+    .rb-mk__btn { padding: .42rem .95rem; border-radius: .6rem; font-size: .9rem; }
+    .rb-mk__chip { min-width: 2.6rem; padding: .3rem .5rem; border-radius: .5rem; font-size: .82rem; text-align: center; font-variant-numeric: tabular-nums; }
+    .rb-mk__btn:hover, .rb-mk__chip:hover { background: #f3f8f5; border-color: #9fbbad; color: #14392b; }
+    .rb-mk__btn.is-active, .rb-mk__chip.is-active { background: #14392b; border-color: #14392b; color: #fff; }
+    .rb-mk__btn:focus-visible, .rb-mk__chip:focus-visible { outline: 2px solid var(--rbp-green-stat); outline-offset: 2px; }
     .rb-panel__nd { font-size: .78rem; color: #7b8c84; text-align: center; }
     .rb-row__na { display: flex; flex-direction: column; align-items: flex-end; font-size: .85rem; color: var(--rb-green); }
     .rb-row__na small { font-size: .7rem; color: #7b8c84; font-weight: 400; }
@@ -156,6 +185,13 @@
         .rb-country__body { padding: .6rem .5rem 0; }
     }
     @media (max-width: 575.98px) { .rb-home__title h1 { font-size: 1.45rem; } }
+    @media (max-width: 575.98px) {   /* market selector on phones: thresholds in six fixed slots, so the height never changes with the market */
+        .rb-mk { padding: .7rem .75rem .75rem; gap: .55rem; }
+        .rb-mk__row--lines { display: grid; gap: .3rem; }
+        .rb-mk__chips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .25rem; }
+        .rb-mk__chip { min-width: 0; padding: .3rem .1rem; }
+        .rb-mk__btn { padding: .38rem .8rem; }
+    }
     /* Card layout follows the width of the competition card (container query), not the viewport: the home has a sidebar. */
     @container (max-width: 54rem) {   /* intermediate: same row, tighter (header and rows share the same variables) */
         .rb-row, .rb-cols { --rb-pad: .85rem; --rb-gap: .9rem; --rb-x12: 15rem; --rb-goal: 9.6rem; --rb-mgap: .9rem; }
@@ -163,6 +199,7 @@
     }
     @container (max-width: 42rem) {   /* smartphone: when on top, teams + score, probabilities underneath with LOCAL labels */
         .rb-cols { display: none; }
+        .rb-flag--common { display: inline-block; }
         .rb-row, .rb-row--noscore { grid-template-columns: minmax(0, 1fr) 2rem .9rem; grid-template-areas: "when when chev" "teams score chev" "markets markets markets"; gap: .5rem .6rem; padding: .7rem .75rem .85rem; min-height: 0; }
         .rb-row--noscore { grid-template-columns: minmax(0, 1fr) .9rem; grid-template-areas: "when chev" "teams chev" "markets markets"; }
         .rb-row__when { grid-area: when; display: flex; align-items: center; gap: .5rem; }
@@ -171,7 +208,9 @@
         .rb-row__markets { grid-area: markets; gap: .5rem; justify-content: stretch; }
         .rb-mkt--x12 { flex: 3 1 0; width: auto; } .rb-panel { flex: 2 1 0; width: auto; padding: .35rem .45rem; gap: .3rem; }
         .rb-mkt__head { position: static; flex-wrap: wrap; }
-        .rb-mkt__name, .rb-panel__label { display: inline; } .rb-panel__head { display: flex; } .rb-panel .rb-mkt__tag { display: none; }   /* one Pre-match tag per card on phones */
+        .rb-panel__flags { position: static; flex-wrap: wrap; white-space: normal; }
+        .rb-panel__flags .rb-mkt__tag { white-space: normal; max-width: 100%; }
+        .rb-mkt__name, .rb-panel__label { display: inline; } .rb-panel__head { display: flex; } .rb-panel__head .rb-mkt__tag { display: none; }   /* one Pre-match tag per card on phones (the market flags stay) */
         .rb-mkt__cells { gap: .3rem; } .rb-cell { padding: .15rem .1rem .25rem; } .rb-cell__v, .rb-opt__v { font-size: 1.1rem; }
         .rb-panel__duo { gap: .2rem; } .rb-opt { padding: .1rem .1rem .15rem; }
         .rb-row__na { flex-direction: row; gap: .5rem; align-items: baseline; }
@@ -188,14 +227,14 @@
     <div class="rb-home__sub"><time datetime="{{ $date->format('Y-m-d') }}">{{ ucfirst($dateIt->translatedFormat('l j F Y')) }}</time>@if($totalMatches > 0) · {{ $totalMatches }} {{ $totalMatches === 1 ? 'partita' : 'partite' }}@endif</div>
 </header>
 
-<nav class="rb-cal" aria-label="Calendario partite" data-rb-cal data-url="{{ route('home') }}" data-today="{{ $todayDate }}" data-selected="{{ $selectedYmd }}" data-start="{{ $calStart->format('Y-m-d') }}" data-init-start="{{ $initStart->format('Y-m-d') }}" data-testid="home-calendar">
+<nav class="rb-cal" aria-label="Calendario partite" data-rb-cal data-url="{{ route('home', $mkParams) }}" data-today="{{ $todayDate }}" data-selected="{{ $selectedYmd }}" data-start="{{ $calStart->format('Y-m-d') }}" data-init-start="{{ $initStart->format('Y-m-d') }}" data-testid="home-calendar">
     <div class="rb-cal__strip">
-        <a class="rb-cal__arrow" href="{{ route('home', ['date' => $date->copy()->subDays(7)->format('Y-m-d')]) }}" data-rb-cal-prev aria-label="Giorni precedenti (7 giorni indietro)" title="Giorni precedenti"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M9 2.5 4.5 7 9 11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="rb-cal__arrow" href="{{ route('home', $mkParams + ['date' => $date->copy()->subDays(7)->format('Y-m-d')]) }}" data-rb-cal-prev aria-label="Giorni precedenti (7 giorni indietro)" title="Giorni precedenti"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M9 2.5 4.5 7 9 11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <ul class="rb-cal__days" data-rb-cal-days>
             @foreach($calDays as $d)
             @php $ymd = $d->format('Y-m-d'); $isSel = $ymd === $selectedYmd; $isTod = $ymd === $todayDate; @endphp
             <li>
-                <a class="rb-cal__day{{ $isSel ? ' is-selected' : '' }}{{ $isTod ? ' is-today' : '' }}" href="{{ route('home', ['date' => $ymd]) }}"
+                <a class="rb-cal__day{{ $isSel ? ' is-selected' : '' }}{{ $isTod ? ' is-today' : '' }}" href="{{ route('home', $mkParams + ['date' => $ymd]) }}"
                    aria-label="{{ ucfirst($d->translatedFormat('l j F Y')) }}{{ $isTod ? ', oggi' : '' }}{{ $isSel ? ', giorno selezionato' : '' }}"{!! $isSel ? ' aria-current="date"' : '' !!}>
                     <span class="rb-cal__dow">{{ $isTod ? 'Oggi' : ucfirst($d->isoFormat('ddd')) }}</span>
                     <span class="rb-cal__num">{{ $d->format('j') }}</span>
@@ -204,18 +243,38 @@
             </li>
             @endforeach
         </ul>
-        <a class="rb-cal__arrow" href="{{ route('home', ['date' => $date->copy()->addDays(7)->format('Y-m-d')]) }}" data-rb-cal-next aria-label="Giorni successivi (7 giorni avanti)" title="Giorni successivi"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M5 2.5 9.5 7 5 11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="rb-cal__arrow" href="{{ route('home', $mkParams + ['date' => $date->copy()->addDays(7)->format('Y-m-d')]) }}" data-rb-cal-next aria-label="Giorni successivi (7 giorni avanti)" title="Giorni successivi"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M5 2.5 9.5 7 5 11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </div>
     <div class="rb-cal__tools">
-        <a class="rb-cal__today" href="{{ route('home') }}" data-rb-cal-today>Oggi</a>
+        <a class="rb-cal__today" href="{{ route('home', $mkParams) }}" data-rb-cal-today>Oggi</a>
         <form method="get" action="{{ route('home') }}" class="rb-cal__picker" data-rb-cal-form>
             <label class="visually-hidden" for="rb-cal-date">Scegli una data</label>
             <input type="date" id="rb-cal-date" name="date" value="{{ $selectedYmd }}" class="rb-cal__input">
+            @foreach($mkParams as $mkName => $mkValue)<input type="hidden" name="{{ $mkName }}" value="{{ $mkValue }}">@endforeach
             <noscript><button type="submit" class="rb-cal__go">Vai</button></noscript>
         </form>
     </div>
     <span class="visually-hidden" role="status" aria-live="polite" data-rb-cal-status></span>
 </nav>
+
+<section class="rb-mk" aria-labelledby="rb-mk-title" data-testid="home-market-selector">
+    <div class="rb-mk__row rb-mk__row--market">
+        <h2 class="rb-mk__title" id="rb-mk-title">Mercati statistici</h2>
+        <nav class="rb-mk__seg" aria-labelledby="rb-mk-title">
+            @foreach($market['options'] as $mkKey => $mkOpt)
+            <a class="rb-mk__btn{{ $mkKey === $market['key'] ? ' is-active' : '' }}" href="{{ $mkUrl($mkKey, $mkOpt['default_line'], $mkOpt['default_line']) }}" data-market-option="{{ $mkKey }}"@if($mkKey === $market['key']) aria-current="true"@endif>{{ $mkOpt['label'] }}</a>
+            @endforeach
+        </nav>
+    </div>
+    <div class="rb-mk__row rb-mk__row--lines">
+        <span class="rb-mk__lbl" id="rb-mk-lbl2">Soglia Over/Under</span>
+        <nav class="rb-mk__chips" aria-labelledby="rb-mk-lbl2">
+            @foreach($market['lines'] as $mkLineOpt)
+            <a class="rb-mk__chip{{ $mkLineOpt === $market['line'] ? ' is-active' : '' }}" href="{{ $mkUrl($market['key'], $mkLineOpt, $market['default_line']) }}" data-line-option="{{ number_format($mkLineOpt, 1, '.', '') }}"@if($mkLineOpt === $market['line']) aria-current="true"@endif>{{ number_format($mkLineOpt, 1, '.', '') }}</a>
+            @endforeach
+        </nav>
+    </div>
+</section>
 
 @if($matchesByCompetition->isEmpty())
 <div class="rb-home__empty" data-testid="home-empty">
@@ -223,8 +282,8 @@
     @if($nearestPrev || $nearestNext)
     <p class="text-muted small mb-2">Giorni più vicini con partite:</p>
     <div class="d-flex justify-content-center flex-wrap gap-2">
-        @if($nearestPrev)<a class="btn btn-sm btn-outline-success" href="{{ route('home', ['date' => $nearestPrev]) }}">&laquo; {{ \Carbon\Carbon::parse($nearestPrev)->format('d/m/Y') }}</a>@endif
-        @if($nearestNext)<a class="btn btn-sm btn-outline-success" href="{{ route('home', ['date' => $nearestNext]) }}">{{ \Carbon\Carbon::parse($nearestNext)->format('d/m/Y') }} &raquo;</a>@endif
+        @if($nearestPrev)<a class="btn btn-sm btn-outline-success" href="{{ route('home', $mkParams + ['date' => $nearestPrev]) }}">&laquo; {{ \Carbon\Carbon::parse($nearestPrev)->format('d/m/Y') }}</a>@endif
+        @if($nearestNext)<a class="btn btn-sm btn-outline-success" href="{{ route('home', $mkParams + ['date' => $nearestNext]) }}">{{ \Carbon\Carbon::parse($nearestNext)->format('d/m/Y') }} &raquo;</a>@endif
     </div>
     @endif
 </div>

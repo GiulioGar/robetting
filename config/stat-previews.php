@@ -8,6 +8,15 @@ return [
     // Master switch of the generation inside the public refresh (1X2 refresh is never affected by it).
     'enabled' => (bool) env('STAT_PREVIEWS_ENABLED', true),
 
+    // Total lines each family supports (the lines stored in match_stat_previews.lines_json.total). The home selector offers ONLY these;
+    // a test compares them with the model artifacts so they cannot drift. GOAL lines come from GoalMarketProbabilityCalculator::TOTAL_LINES.
+    'lines' => [
+        'corner'  => [8.5, 9.5, 10.5],
+        'sot'     => [6.5, 7.5, 8.5, 9.5, 10.5, 11.5],
+        'fouls'   => [18.5, 20.5, 22.5, 24.5, 26.5, 28.5],
+        'yellows' => [2.5, 3.5, 4.5, 5.5, 6.5],
+    ],
+
     // Total line shown by default for each family (must be one of the lines the model supports; every supported line is stored anyway).
     'main_lines' => [
         'corner'  => (float) env('STAT_PREVIEW_LINE_CORNER', 9.5),

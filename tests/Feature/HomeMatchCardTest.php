@@ -78,7 +78,7 @@ class HomeMatchCardTest extends TestCase
         $this->assertStringContainsString('X 30%', $card);
         $this->assertStringContainsString('2 20%', $card);
         $this->assertStringContainsString('width: 50.0%', $card);
-        $this->assertStringContainsString('data-testid="home-goal"', $card);
+        $this->assertStringContainsString('data-testid="home-market"', $card);
         $this->assertStringContainsString('Over 2.5 ' . number_format($expected['over'] * 100, 0) . '%', $card);
         $this->assertStringContainsString('Under 2.5 ' . number_format($expected['under'] * 100, 0) . '%', $card);
         $this->assertStringNotContainsString('Pre-match', $card, 'a scheduled match shows the live estimate unlabelled');
@@ -93,8 +93,8 @@ class HomeMatchCardTest extends TestCase
         $card = $this->card($this->html(), $m);
 
         $this->assertStringContainsString('data-testid="home-probs"', $card);
-        $this->assertStringContainsString('data-testid="home-goal-na"', $card);
-        $this->assertStringNotContainsString('data-testid="home-goal"', $card);
+        $this->assertStringContainsString('data-testid="home-market-na"', $card);
+        $this->assertStringNotContainsString('data-testid="home-market"', $card);
     }
 
     public function test_goal_is_hidden_for_a_row_that_is_not_candidate47_or_has_invalid_lambdas(): void
@@ -105,7 +105,7 @@ class HomeMatchCardTest extends TestCase
         $card = $this->card($this->html(), $bad);
 
         $this->assertStringContainsString('data-testid="home-probs"', $card);
-        $this->assertStringContainsString('data-testid="home-goal-na"', $card);
+        $this->assertStringContainsString('data-testid="home-market-na"', $card);
     }
 
     public function test_live_card_keeps_minute_score_and_labels_the_original_prematch_estimate(): void
@@ -182,7 +182,7 @@ class HomeMatchCardTest extends TestCase
 
         $this->assertStringContainsString('Analisi partita', $card);
         $this->assertStringContainsString('Previsione non disponibile', $card);
-        $this->assertStringNotContainsString('data-testid="home-goal', $card);
+        $this->assertStringNotContainsString('data-testid="home-market', $card);
     }
 
     public function test_uefa_cards_carry_the_experimental_out_of_sample_tag_and_core_cards_do_not(): void
@@ -212,7 +212,8 @@ class HomeMatchCardTest extends TestCase
 
         $this->assertSame(1, substr_count($serie, 'data-testid="home-cols"'), 'one shared header for the competition, not one per match');
         $this->assertSame(2, substr_count($serie, 'data-testid="home-probs"'));
-        $this->assertStringContainsString('Probabilità 1X2</span><span class="rb-cols__goal">GOAL 2.5', $serie);
+        $this->assertStringContainsString('<span class="rb-cols__label">Probabilità 1X2</span>', $serie);
+        $this->assertStringContainsString('<span class="rb-cols__label">GOAL 2.5</span>', $serie);
         $this->assertStringNotContainsString('data-testid="home-cols"', $eredivisie, 'no useless header where nothing is predicted');
     }
 
