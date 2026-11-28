@@ -155,6 +155,8 @@
     .rb-mk__btn:hover, .rb-mk__chip:hover { background: #f3f8f5; border-color: #9fbbad; color: #14392b; }
     .rb-mk__btn.is-active, .rb-mk__chip.is-active { background: #14392b; border-color: #14392b; color: #fff; }
     .rb-mk__btn:focus-visible, .rb-mk__chip:focus-visible { outline: 2px solid var(--rbp-green-stat); outline-offset: 2px; }
+    /* Sticky just under the (sticky) site header, inside the left column only: opaque, discreet shadow, below the header's z-index. */
+    .rb-mk { position: sticky; top: calc(var(--rbp-header-h, 76px) + .5rem); z-index: 20; box-shadow: 0 2px 8px rgba(20,57,43,.14); }
     .rb-panel__nd { font-size: .78rem; color: #7b8c84; text-align: center; }
     .rb-row__na { display: flex; flex-direction: column; align-items: flex-end; font-size: .85rem; color: var(--rb-green); }
     .rb-row__na small { font-size: .7rem; color: #7b8c84; font-weight: 400; }
@@ -276,11 +278,15 @@
     }
     @media (max-width: 575.98px) { .rb-home__title h1 { font-size: 1.45rem; } }
     @media (max-width: 575.98px) {   /* market selector on phones: thresholds in six fixed slots, so the height never changes with the market */
-        .rb-mk { padding: .7rem .75rem .75rem; gap: .55rem; }
-        .rb-mk__row--lines { display: grid; gap: .3rem; }
+        .rb-mk { padding: .4rem .55rem .45rem; gap: .3rem; top: calc(var(--rbp-header-h, 64px) + .25rem); margin-bottom: .75rem; }
+        .rb-mk__row { gap: .3rem .5rem; }
+        .rb-mk__title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* compact sticky: the heading stays for assistive tech only */
+        .rb-mk__row--lines { display: grid; gap: .15rem; }
+        .rb-mk__lbl { font-size: .6rem; line-height: 1.1; }
         .rb-mk__chips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .25rem; }
-        .rb-mk__chip { min-width: 0; padding: .3rem .1rem; }
-        .rb-mk__btn { padding: .38rem .8rem; }
+        .rb-mk__chip { min-width: 0; padding: .22rem .1rem; font-size: .78rem; }
+        .rb-mk__seg { gap: .3rem; }
+        .rb-mk__btn { padding: .28rem .6rem; font-size: .8rem; }
     }
     /* Card layout follows the width of the competition card (container query), not the viewport: the home has a sidebar. */
     @container (max-width: 56rem) {   /* intermediate: same row, tighter (header and rows share the same variables) */
@@ -441,6 +447,7 @@
 </div>{{-- /rb-home --}}
 
 <script src="{{ asset('js/robetting-calendar.js') }}?v={{ @filemtime(public_path('js/robetting-calendar.js')) }}" defer></script>
+<script src="{{ asset('js/robetting-market-sticky.js') }}?v={{ @filemtime(public_path('js/robetting-market-sticky.js')) }}" defer></script>
 @if(($oddsObservatory ?? null) !== null)
 <script src="{{ asset('js/robetting-odds.js') }}?v={{ @filemtime(public_path('js/robetting-odds.js')) }}" defer></script>
 @endif
