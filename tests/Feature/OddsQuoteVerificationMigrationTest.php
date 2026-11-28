@@ -29,13 +29,18 @@ class OddsQuoteVerificationMigrationTest extends TestCase
 
     public function test_the_migration_is_reversible_and_touches_no_existing_table(): void
     {
-        $tablesBefore = collect(Schema::getTableListing())->reject(fn ($t) => str_ends_with($t, 'odds_quote_verifications'))->sort()->values()->all();
+        // Safety net: migrate/rollback below must only ever run against the dedicated test schema, never the operational one.
+        $schema = DB::connection()->getDatabaseName();
+        $this->assertSame('robetting_test', $schema, 'migration test must run on the test database only');
+        $tables = fn () => collect(Schema::getTableListing($schema, false))->sort()->values()->all();   // this schema only
+
+        $tablesBefore = collect($tables())->reject(fn ($t) => $t === 'odds_quote_verifications')->values()->all();
         $snapshotColumns = [Schema::getColumnListing('odds_snapshots'), Schema::getColumnListing('goal_odds_snapshots')];
 
         $migration = require base_path(self::FILE);
         $migration->down();
         $this->assertFalse(Schema::hasTable('odds_quote_verifications'));
-        $this->assertSame($tablesBefore, collect(Schema::getTableListing())->sort()->values()->all(), 'down() removes only its own table');
+        $this->assertSame($tablesBefore, $tables(), 'down() removes only its own table');
 
         $migration->up();
         $this->assertTrue(Schema::hasTable('odds_quote_verifications'));

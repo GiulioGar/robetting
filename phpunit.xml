@@ -30,6 +30,10 @@
         <env name="DB_USERNAME" value="root"/>
         <env name="DB_PASSWORD" value=""/>
         <env name="API_FOOTBALL_ODDS_ENABLED" value="false"/>
+        <!-- Odds observatory / quote verification: pinned so the operational .env never leaks into tests (specific tests override via config([...])). -->
+        <env name="ODDS_OBSERVATORY_ENABLED" value="false"/>
+        <env name="ODDS_RECORD_VERIFICATIONS" value="false"/>
+        <env name="ODDS_OBSERVATORY_USE_VERIFICATION" value="false"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
