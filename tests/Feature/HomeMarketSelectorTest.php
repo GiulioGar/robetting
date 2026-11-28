@@ -241,7 +241,7 @@ class HomeMarketSelectorTest extends TestCase
         $this->assertStringContainsString('data-testid="home-market"', $this->card($html, $ok));
     }
 
-    public function test_frozen_prematch_snapshots_of_live_and_finished_matches_stay_valid_and_are_labelled(): void
+    public function test_live_matches_keep_their_stored_prematch_snapshot_labelled_while_finished_ones_show_no_prediction(): void
     {
         $live = $this->match('serie-a', 'live', self::DAY . ' 12:00:00');
         $this->preview($live, 'corner', ['generated_at' => $live->kickoff_at->copy()->subDays(5)]);     // much older than 36h: still the original pre-match estimate
@@ -250,42 +250,12 @@ class HomeMarketSelectorTest extends TestCase
 
         $html = $this->html('mercato=corner');
 
-        foreach ([$live, $fin] as $m) {
-            $card = $this->card($html, $m);
-            $this->assertStringContainsString('data-testid="home-market"', $card);
-            $this->assertStringContainsString('Pre-match', $card);
-        }
-    }
-
-    public function test_actual_outcome_of_a_statistical_market_needs_real_data_and_missing_is_not_zero(): void
-    {
-        $this->seed(\Database\Seeders\ApiFootballDataSourceSeeder::class);
-        $ds = DataSource::where('slug', 'api-football')->firstOrFail();
-        config(['imports.statistics_source_priority' => ['api-football']]);
-        $stat = function (FootballMatch $m, $h, $a) use ($ds) {
-            MatchStatistic::create(['match_id' => $m->id, 'data_source_id' => $ds->id, 'home_corners' => $h, 'away_corners' => $a]);
-        };
-        $over = $this->match('serie-a', 'finished', self::DAY . ' 12:00:00', 1, 0);   $stat($over, 7, 5);      // 12 > 9.5
-        $under = $this->match('serie-a', 'finished', self::DAY . ' 13:00:00', 1, 0);  $stat($under, 4, 3);     // 7 < 9.5
-        $nullHalf = $this->match('serie-a', 'finished', self::DAY . ' 14:00:00', 1, 0); $stat($nullHalf, 6, null);
-        $zero = $this->match('serie-a', 'finished', self::DAY . ' 15:00:00', 1, 0);   $stat($zero, 0, 0);       // 0+0 = not recorded in these feeds
-        $noStats = $this->match('serie-a', 'finished', self::DAY . ' 16:00:00', 1, 0);
-        foreach ([$over, $under, $nullHalf, $zero, $noStats] as $m) {
-            $this->preview($m, 'corner');
-        }
-
-        $html = $this->html('mercato=corner');
-        $panelActual = fn (FootballMatch $m) => preg_match_all('/rb-opt [^"]*rb-opt--actual[^>]*data-actual="1"[^>]*><span class="rb-opt__l">(Over|Under)</', $this->card($html, $m), $mm) ? $mm[1] : [];
-
-        $this->assertSame(['Over'], $panelActual($over));
-        $this->assertSame(['Under'], $panelActual($under));
-        $this->assertSame([], $panelActual($nullHalf), 'one side missing: no outcome');
-        $this->assertSame([], $panelActual($zero), '0+0 treated as not recorded');
-        $this->assertSame([], $panelActual($noStats), 'no statistics at all: no outcome, not Under');
-
-        // GOAL uses the final score, which is always real data: 1-0 = 1 goal = Under 2.5
-        $goal = $this->html();
-        $this->assertSame(0, preg_match('/rb-opt--actual/', $this->card($goal, $over)), 'no GOAL panel without a stored 1X2 row');
+        $l = $this->card($html, $live);
+        $this->assertStringContainsString('data-testid="home-market"', $l);
+        $this->assertStringContainsString('Pre-match', $l);
+        $f = $this->card($html, $fin);
+        $this->assertStringNotContainsString('data-testid="home-market"', $f);
+        $this->assertStringNotContainsString('Pre-match', $f);
     }
 
     public function test_experimental_out_of_sample_and_limited_history_labels_are_kept_and_corner_null_status_is_not_validation(): void

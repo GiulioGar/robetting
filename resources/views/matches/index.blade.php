@@ -73,8 +73,7 @@
     .rb-group__head .rb-lg { width: 2rem; height: 2rem; }
     /* Match card (phase 4.4, Concept E): when | teams | [score] | 1X2 | GOAL panel | chevron. Column widths are variables so the shared header (.rb-cols) aligns exactly. */
     .rb-row, .rb-cols { --rb-pad: 1rem; --rb-gap: 1.25rem; --rb-x12: 21rem; --rb-goal: 11rem; --rb-mgap: 1.5rem; }
-    .rb-row { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) 2.4rem auto 1rem; align-items: center; gap: .4rem var(--rb-gap); min-height: 5.2rem; padding: .65rem var(--rb-pad); border-top: 1px solid var(--rb-line); color: inherit; text-decoration: none; background: #fff; transition: background-color .12s ease, box-shadow .12s ease; }
-    .rb-row--noscore { grid-template-columns: 3.6rem minmax(0, 1fr) auto 1rem; }
+    .rb-row { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto 1rem; align-items: center; gap: .4rem var(--rb-gap); min-height: 5.2rem; padding: .65rem var(--rb-pad); border-top: 1px solid var(--rb-line); color: inherit; text-decoration: none; background: #fff; transition: background-color .12s ease, box-shadow .12s ease; }
     .rb-row:first-of-type { border-top: 0; }
     .rb-cols + .rb-row { border-top: 1px solid var(--rb-line); }
     .rb-row:hover { background: #f3f8f5; box-shadow: inset 3px 0 0 rgba(22,128,74,.35); }
@@ -83,7 +82,7 @@
     .rb-cols span { text-align: center; white-space: nowrap; }
     .rb-cols { align-items: flex-start; }
     .rb-cols__x12, .rb-cols__market { display: flex; flex-direction: column; align-items: center; gap: .25rem; }
-    .rb-cols__flags { display: flex; gap: .25rem; letter-spacing: 0; text-transform: none; }
+    .rb-cols__flags { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; letter-spacing: 0; text-transform: none; }
     .rb-flag--common { display: none; }
     .rb-mkt__tag--limited { background: #fdecc8; border-color: #f0d28a; color: #7a5200; }
     .rb-cols__x12 { width: var(--rb-x12); } .rb-cols__market { width: var(--rb-goal); }
@@ -91,13 +90,18 @@
     .rb-pill { display: inline-flex; align-items: center; gap: .3rem; margin-top: .2rem; padding: 0 .5rem; border-radius: 999px; font-size: .68rem; font-weight: 600; background: #e3ebe7; color: #2c4a3d; white-space: nowrap; }
     .rb-pill--live { background: #fdeceb; color: #b3261e; } .rb-pill--live::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: #d93025; flex: 0 0 auto; }
     .rb-pill--finished { background: #eef2f0; color: #4b6258; } .rb-pill--warn { background: #fdecc8; color: #7a5200; }
-    .rb-row__teams { display: grid; gap: .45rem; min-width: 0; }
-    .rb-row__team { display: flex; align-items: center; gap: .65rem; min-width: 0; font-weight: 600; color: var(--rbp-text); }
-    .rb-row__team span.n { overflow-wrap: anywhere; line-height: 1.2; }
+    /* teams and score share ONE grid: each crest is centred on its own name, and a score follows its team row even when a name wraps */
+    .rb-row__match { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; row-gap: .5rem; align-items: center; min-width: 0; }
+    .rb-row__team { grid-column: 1; display: flex; align-items: center; gap: .65rem; min-width: 0; min-height: 1.75rem; font-weight: 600; color: var(--rbp-text); }
+    .rb-row__team .rb-lg { flex: 0 0 auto; }
+    .rb-row__team span.n { min-width: 0; overflow-wrap: break-word; word-break: normal; hyphens: manual; line-height: 1.2; }   /* break between words; a single word is only cut when it cannot fit at all */
     .rb-row .rb-lg { width: 1.75rem; height: 1.75rem; }
-    .rb-row__score { display: grid; gap: .45rem; text-align: center; font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-    .rb-row__score div { height: 1.75rem; display: flex; align-items: center; justify-content: center; }
-    .rb-row__score .is-live { color: #b3261e; }
+    .rb-row__sc { grid-column: 2; min-width: 1.6rem; text-align: center; font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+    .rb-row__sc.is-live { color: #b3261e; }
+    /* finished: central result block */
+    .rb-result { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: .35rem; min-width: 5.2rem; padding: .3rem .8rem; border-radius: .7rem; background: #E4F1EA; color: #0f3d2c; font-size: 1.7rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+    .rb-result__sep { color: #5f8a75; font-weight: 500; }
+    .rb-result--na { background: #f1f4f2; color: #8a9a92; }
     .rb-row__vs { color: #8a9a92; font-weight: 500; font-size: .85rem; }
     .rb-row__chev { color: #9aaba3; justify-self: end; transition: color .12s ease, transform .12s ease; }
     .rb-row:hover .rb-row__chev { color: var(--rbp-green-stat); transform: translateX(2px); }
@@ -151,6 +155,22 @@
     .rb-panel__nd { font-size: .78rem; color: #7b8c84; text-align: center; }
     .rb-row__na { display: flex; flex-direction: column; align-items: flex-end; font-size: .85rem; color: var(--rb-green); }
     .rb-row__na small { font-size: .7rem; color: #7b8c84; font-weight: 400; }
+    .rb-row__markets--final { width: 22rem; }
+    .rb-stat { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.4rem; align-items: center; width: 100%; padding: .55rem 1rem; border-radius: .6rem; background: #F5F9F7; border: 1px solid #dfe8e3; }
+    .rb-stat__main { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; min-width: 7.5rem; }
+    .rb-stat__label { font-size: .66rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #7b8c84; }
+    .rb-stat__total { font-size: 2rem; font-weight: 700; line-height: 1; color: #14392b; font-variant-numeric: tabular-nums; }
+    .rb-stat__side { display: grid; gap: .35rem; min-width: 0; }
+    .rb-stat__verdict-row { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; }
+    .rb-stat__verdict { padding: .12rem .55rem; border: 1px solid #16804A; border-radius: .4rem; background: #fff; color: #14733f; font-size: .82rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .rb-stat__verdict-row small { font-size: .7rem; color: #7b8c84; white-space: nowrap; }
+    .rb-stat__split span { white-space: nowrap; }
+    .rb-stat__split { display: flex; justify-content: space-between; gap: .75rem; font-size: .78rem; color: #5b6f66; }
+    .rb-stat__split b { font-size: .95rem; font-weight: 700; color: #28403a; font-variant-numeric: tabular-nums; }
+    .rb-stat__bar { display: flex; gap: 2px; height: 6px; }
+    .rb-stat__bar i { display: block; height: 100%; min-width: 3px; border-radius: 3px; }
+    .rb-stat__bar .is-home { background: #16804A; } .rb-stat__bar .is-away { background: #5b7f98; } .rb-stat__bar .is-empty { background: #d5ded9; }
+    .rb-row__na--final { align-items: flex-end; }
     .rb-home__empty { background: #fff; border: 1px dashed #bcd0c6; border-radius: .75rem; padding: 1.5rem 1.25rem; text-align: center; }
     .rb-side { background: #fff; border: 1px solid var(--rb-line); border-radius: .75rem; padding: .9rem 1rem; margin-bottom: 1rem; box-shadow: 0 1px 2px rgba(20,57,43,.05); }
     .rb-side h2 { font-size: 1rem; font-weight: 600; margin: 0 0 .6rem; color: var(--rb-green); display: flex; align-items: center; gap: .55rem; }
@@ -193,18 +213,23 @@
         .rb-mk__btn { padding: .38rem .8rem; }
     }
     /* Card layout follows the width of the competition card (container query), not the viewport: the home has a sidebar. */
-    @container (max-width: 54rem) {   /* intermediate: same row, tighter (header and rows share the same variables) */
-        .rb-row, .rb-cols { --rb-pad: .85rem; --rb-gap: .9rem; --rb-x12: 15rem; --rb-goal: 9.6rem; --rb-mgap: .9rem; }
-        .rb-mkt__cells { gap: .55rem; } .rb-cell__v, .rb-opt__v { font-size: 1.2rem; }
+    @container (max-width: 56rem) {   /* intermediate: same row, tighter (header and rows share the same variables) */
+        .rb-row, .rb-cols { --rb-pad: .85rem; --rb-gap: .9rem; --rb-x12: 13.2rem; --rb-goal: 9rem; --rb-mgap: .8rem; }
+        .rb-row__markets--final { width: 20rem; } .rb-result { min-width: 4.6rem; padding: .3rem .6rem; font-size: 1.55rem; }
+        .rb-stat { column-gap: 1rem; padding: .5rem .8rem; } .rb-stat__main { min-width: 6rem; } .rb-stat__total { font-size: 1.8rem; }
+        .rb-mkt__cells { gap: .4rem; } .rb-cell__v, .rb-opt__v { font-size: 1.2rem; }
     }
-    @container (max-width: 42rem) {   /* smartphone: when on top, teams + score, probabilities underneath with LOCAL labels */
+    @container (max-width: 46rem) {   /* smartphone: when on top, teams + score, probabilities underneath with LOCAL labels */
         .rb-cols { display: none; }
         .rb-flag--common { display: inline-block; }
-        .rb-row, .rb-row--noscore { grid-template-columns: minmax(0, 1fr) 2rem .9rem; grid-template-areas: "when when chev" "teams score chev" "markets markets markets"; gap: .5rem .6rem; padding: .7rem .75rem .85rem; min-height: 0; }
-        .rb-row--noscore { grid-template-columns: minmax(0, 1fr) .9rem; grid-template-areas: "when chev" "teams chev" "markets markets"; }
+        .rb-row { grid-template-columns: minmax(0, 1fr) .9rem; grid-template-areas: "when chev" "match chev" "markets markets"; gap: .5rem .6rem; padding: .7rem .75rem .85rem; min-height: 0; }
         .rb-row__when { grid-area: when; display: flex; align-items: center; gap: .5rem; }
         .rb-row__when .rb-pill { margin-top: 0; }
-        .rb-row__teams { grid-area: teams; } .rb-row__score { grid-area: score; } .rb-row__chev { grid-area: chev; align-self: center; }
+        .rb-row__match { grid-area: match; } .rb-row__chev { grid-area: chev; align-self: center; }
+        .rb-row__markets--final { width: auto; }
+        .rb-row__match { column-gap: .6rem; } .rb-row__team { gap: .45rem; font-size: .92rem; } .rb-row .rb-lg { width: 1.6rem; height: 1.6rem; }
+        .rb-result { min-width: 3.4rem; padding: .2rem .35rem; font-size: 1.3rem; }
+        .rb-stat { column-gap: .9rem; padding: .5rem .7rem; } .rb-stat__main { min-width: 0; max-width: 6.2rem; } .rb-stat__total { font-size: 1.7rem; }
         .rb-row__markets { grid-area: markets; gap: .5rem; justify-content: stretch; }
         .rb-mkt--x12 { flex: 3 1 0; width: auto; } .rb-panel { flex: 2 1 0; width: auto; padding: .35rem .45rem; gap: .3rem; }
         .rb-mkt__head { position: static; flex-wrap: wrap; }

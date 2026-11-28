@@ -170,8 +170,8 @@ class MatchIndexDayNavigationTest extends TestCase
         $prevResponse->assertSee('1 - 1');
     }
 
-    // UI phase 4.2: a finished match shows its ORIGINAL pre-match estimate (public_latest generated before kickoff), labelled "Pre-match".
-    public function test_finished_match_shows_the_original_prematch_prediction_labelled(): void
+    // UI phase 5.4: a finished match shows its real result and NO probability, even if a pre-match row exists (it stays on the Match page).
+    public function test_finished_match_shows_the_result_and_no_prematch_probability(): void
     {
         $match = $this->match('2026-11-21 18:00:00', 'finished', 2, 1);
         $this->predictionRow($match, [
@@ -184,8 +184,9 @@ class MatchIndexDayNavigationTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('2 - 1');
-        $response->assertSee('1 70%');
-        $response->assertSee('Pre-match');
+        $response->assertDontSee('1 70%');
+        $response->assertDontSee('home-prematch', false);   // (the plain text "Pre-match" also appears in the page's CSS comments)
+        $response->assertDontSee('home-probs', false);
     }
 
     public function test_empty_day_shows_no_matches_message(): void

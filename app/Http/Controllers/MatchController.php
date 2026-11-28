@@ -23,6 +23,7 @@ use App\Services\Analytics\TeamOpponentQualityCalculator;
 use App\Services\Analytics\TeamStrengthComparisonCalculator;
 use App\Services\Analytics\TeamTimeDecayedPerformanceCalculator;
 use App\Models\Prediction;
+use App\Services\Matches\HomeFinishedMarketResolver;
 use App\Services\Matches\MatchMarketOddsBuilder;
 use App\Services\Odds\MarketConsensusService;
 use App\Services\Odds\ModelMarketDiagnostics;
@@ -117,7 +118,10 @@ class MatchController extends Controller
         $kickoffs = $matches->pluck('kickoff_at', 'id');
         // Step 143 — a stored preview only counts as pre-match when it was generated BEFORE the kickoff of that match
         // (a row written after the kickoff, e.g. while the status still lags, is never shown as a pre-match probability).
-        $predictions = $this->publicPredictions($matches->pluck('id'))->filter(
+        // UI phase 5.4: FINISHED matches show what happened (real totals, below) and no probability at all on the home, so their stored
+        // pre-match rows are not even read here (they stay on the Match page). Live and scheduled matches keep their predictive content.
+        $predictive = $matches->reject(fn (FootballMatch $m) => $m->status === 'finished');
+        $predictions = $this->publicPredictions($predictive->pluck('id'))->filter(
             fn (Prediction $p) => $kickoffs->get($p->match_id) !== null && $p->generated_at !== null && $p->generated_at->lt($kickoffs->get($p->match_id))
         );
         // Selected market (validated GET parameters, safe fallback) and its Over/Under per match: GOAL = arithmetic on the lambdas of the stored
@@ -125,8 +129,9 @@ class MatchController extends Controller
         $market = $this->resolveMarket($request);
         $marketData = $market['family'] === null
             ? $this->goalOverUnder($predictions, $market['line'])
-            : $this->statMarketOverUnder($matches, $market['family'], $market['line']);
-        $marketActual = $market['family'] === null ? [] : $this->statMarketActual($matches, $marketData, $market['family'], $market['line']);
+            : $this->statMarketOverUnder($predictive, $market['family'], $market['line']);
+        // Real totals of the selected market for the finished matches (any competition, with or without a prediction): batched, no feature builder.
+        $finishedMarket = app(HomeFinishedMarketResolver::class)->resolve($matches, $market);
 
         // Homepage order: 1) UEFA club competitions, 2) top-5 leagues, 3) everything else (alphabetical).
         $competitionOrder = [
@@ -163,7 +168,7 @@ class MatchController extends Controller
             'predictions' => $predictions,
             'market' => $market,
             'marketData' => $marketData,
-            'marketActual' => $marketActual,
+            'finishedMarket' => $finishedMarket,
             'prevDate'   => $date->copy()->subDay()->format('Y-m-d'),
             'nextDate'   => $date->copy()->addDay()->format('Y-m-d'),
             'todayDate'  => $today->format('Y-m-d'),
@@ -237,38 +242,6 @@ class MatchController extends Controller
             $n = [$f['h_n10'] ?? $f['h_ny10'] ?? null, $f['a_n10'] ?? $f['a_ny10'] ?? null];
             $out[(int) $m->id] = ['over' => $l['over'], 'under' => $l['under'], 'scope' => (string) $p->scope,
                 'limited' => ! in_array(null, $n, true) && min($n) < self::LIMITED_HISTORY_N10];
-        }
-
-        return $out;
-    }
-
-    /**
-     * Actual outcome (true = Over, false = Under) of the selected statistical market for FINISHED matches that show a preview, from the REAL
-     * statistics only. Missing data is never zero: any null side - or a 0+0 total, which in these feeds means "not recorded" - gives no outcome.
-     *
-     * @param  Collection<int, FootballMatch>  $matches
-     * @param  array<int, array>  $marketData
-     * @return array<int, bool>
-     */
-    private function statMarketActual(Collection $matches, array $marketData, string $family, float $line): array
-    {
-        $columns = ['corner' => ['home_corners', 'away_corners'], 'sot' => ['home_shots_on_target', 'away_shots_on_target'],
-            'fouls' => ['home_fouls', 'away_fouls'], 'yellows' => ['home_yellow_cards', 'away_yellow_cards']][$family] ?? null;
-        $finished = $matches->filter(fn (FootballMatch $m) => $m->status === 'finished' && isset($marketData[$m->id]))->pluck('id');
-        if ($columns === null || $finished->isEmpty()) {
-            return [];
-        }
-
-        $stats = PreferredMatchStatisticResolver::forMatchIds($finished);   // statistics of the finished matches only, one batched read
-        $out = [];
-        foreach ($finished as $id) {
-            $s = $stats->get($id);
-            $home = $s?->{$columns[0]};
-            $away = $s?->{$columns[1]};
-            if ($home === null || $away === null || ((int) $home + (int) $away) === 0) {
-                continue;
-            }
-            $out[(int) $id] = ((int) $home + (int) $away) > $line;
         }
 
         return $out;

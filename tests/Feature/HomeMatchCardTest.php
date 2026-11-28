@@ -124,35 +124,34 @@ class HomeMatchCardTest extends TestCase
         $this->assertStringNotContainsString('data-actual', $card, 'no outcome highlight while the match is live');
     }
 
-    public function test_finished_card_highlights_the_actual_outcome_without_judging_the_prediction(): void
+    public function test_finished_card_shows_the_result_and_no_probability_at_all_even_when_a_prematch_row_exists(): void
     {
-        $m = $this->match('finished', 'serie-a', 2, 1);          // home win, 3 goals -> Over 2.5
-        $this->prediction($m, ['probability_home' => 0.20, 'probability_draw' => 0.30, 'probability_away' => 0.50]);   // the model favoured the away side
+        $m = $this->match('finished', 'serie-a', 2, 1);
+        $this->prediction($m, ['probability_home' => 0.20, 'probability_draw' => 0.30, 'probability_away' => 0.50]);
 
         $card = $this->card($this->html(), $m);
 
-        $this->assertStringContainsString('2 - 1', $card);
-        $this->assertStringContainsString('Pre-match', $card);
-        $this->assertSame(2, substr_count($card, 'data-actual="1"'), 'one actual cell in 1X2 and one in GOAL');
-        $this->assertMatchesRegularExpression('/rb-cell[^"]*rb-cell--actual[^>]*data-actual="1"[^>]*><span class="rb-cell__l">1<\/span>/', $card);
-        $this->assertDoesNotMatchRegularExpression('/vincent|corrett|azzeccat|sbagliat|esatt/i', $card, 'no automatic hit/miss classification');
+        $this->assertStringContainsString('2 - 1', $card, 'screen-reader score');
+        $this->assertStringContainsString('rb-result', $card);
+        $this->assertStringContainsString('Terminata', $card);
+        foreach (['home-probs', 'Pre-match', 'Sperimentale', 'Fuori campione', 'data-actual', 'rb-cell', 'rb-opt', 'rb-panel', '50%', '20%'] as $needle) {
+            $this->assertStringNotContainsString($needle, $card, $needle);
+        }
     }
 
-    public function test_prediction_written_after_kickoff_or_for_finished_without_row_is_not_invented(): void
+    public function test_prediction_written_after_kickoff_is_never_shown_and_finished_cards_carry_no_unavailability_text(): void
     {
-        $late = $this->match('finished', 'serie-a', 1, 0);
+        $late = $this->match('scheduled', 'serie-a');
         $this->prediction($late, ['generated_at' => $late->kickoff_at->copy()->addMinutes(10), 'probability_home' => 0.77]);
-        $none = $this->match('finished', 'serie-a', 0, 0, self::DAY . ' 20:45:00');
+        $fin = $this->match('finished', 'serie-a', 0, 0, self::DAY . ' 20:45:00');
 
         $html = $this->html();
 
         $this->assertStringNotContainsString('77%', $this->card($html, $late));
-        foreach ([$late, $none] as $m) {
-            $card = $this->card($html, $m);
-            $this->assertStringContainsString('Analisi partita', $card);
-            $this->assertStringContainsString('Previsione non disponibile', $card);
-            $this->assertStringNotContainsString('Pre-match', $card);
-        }
+        $this->assertStringContainsString('Previsione non disponibile', $this->card($html, $late));
+        $card = $this->card($html, $fin);
+        $this->assertStringNotContainsString('Previsione non disponibile', $card);
+        $this->assertStringNotContainsString('Analisi partita', $card);
     }
 
     public function test_postponed_suspended_and_cancelled_show_the_status_and_no_result_or_probabilities(): void
@@ -217,16 +216,16 @@ class HomeMatchCardTest extends TestCase
         $this->assertStringNotContainsString('data-testid="home-cols"', $eredivisie, 'no useless header where nothing is predicted');
     }
 
-    public function test_goal_panel_puts_over_and_under_side_by_side_and_marks_the_higher_one_separately_from_the_actual_outcome(): void
+    public function test_goal_panel_puts_over_and_under_side_by_side_and_marks_the_higher_probability(): void
     {
-        $m = $this->match('finished', 'serie-a', 0, 1);            // 1 goal: Under happened
+        $m = $this->match('scheduled', 'serie-a');
         $this->prediction($m, ['lambda_home' => 2.0, 'lambda_away' => 1.6]);   // high lambdas -> Over is the more probable side
 
         $card = $this->card($this->html(), $m);
 
         $this->assertSame(2, substr_count($card, 'class="rb-opt '), 'Over and Under, same structure');
-        $this->assertMatchesRegularExpression('/rb-opt rb-opt--top [^>]*><span class="rb-opt__l">Over<\/span>/', $card, 'higher probability = Over');
-        $this->assertMatchesRegularExpression('/rb-opt  rb-opt--actual[^>]*data-actual="1"[^>]*><span class="rb-opt__l">Under<\/span>/', $card, 'actual outcome = Under, a different element');
+        $this->assertMatchesRegularExpression('/rb-opt rb-opt--top"><span class="rb-opt__l">Over<\/span>/', $card, 'higher probability = Over');
+        $this->assertStringNotContainsString('data-actual', $card, 'no actual outcome on a card that is not finished');
         $this->assertSame(2, substr_count($card, '<i class="'), 'two-segment proportional bar');
         $this->assertStringContainsString('rb-panel__bar', $card);
     }
