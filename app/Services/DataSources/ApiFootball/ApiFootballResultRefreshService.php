@@ -13,6 +13,15 @@ class ApiFootballResultRefreshService
 {
     private const BATCH_SIZE = 20;
 
+    /** Ordinary-tick lookback (hours since kickoff); also the grace period of problematic statuses in the catch-up. */
+    public const RECENT_WINDOW_HOURS = 48;
+
+    /** Statuses never polled by the loops: a cancelled fixture changes only through the calendar refresh. */
+    public const NEVER_POLLED_STATUSES = ['cancelled'];
+
+    /** Statuses that may stay non-final forever: polled only while the kickoff is recent, never in perpetuity. */
+    public const PROBLEMATIC_STATUSES = ['postponed', 'abandoned', 'suspended', 'interrupted', 'tbd', 'unknown'];
+
     private ?DataSource $ds = null;
 
     public function __construct(private readonly ApiFootballClient $client) {}
@@ -147,12 +156,26 @@ class ApiFootballResultRefreshService
     private function findCandidateMatchIds(bool $catchUp): \Illuminate\Support\Collection
     {
         $cutoff = $catchUp ? now() : now()->addMinutes(5);
+        $window = now()->subHours(self::RECENT_WINDOW_HOURS);
 
-        // Step 152: the national-league batch import is refreshed only by the controlled acquire/import procedure, never by the serve loop.
-        return FootballMatch::notNationalImport()->whereNotIn('status', ApiFootballFixtureSyncService::DEFINITIVE_STATUSES)
+        // The national-league import takes part only while national_import.refresh_calendar_results is on (InResultRefresh).
+        // Definitive results are never polled; 'cancelled' is not polled either (a revival or a new date arrives through the calendar
+        // refresh, which does not skip it, and puts the match back to scheduled).
+        $query = FootballMatch::inResultRefresh()
+            ->whereNotIn('status', array_merge(ApiFootballFixtureSyncService::DEFINITIVE_STATUSES, self::NEVER_POLLED_STATUSES))
             ->whereNotNull('kickoff_at')
-            ->where('kickoff_at', '<=', $cutoff)
-            ->pluck('id');
+            ->where('kickoff_at', '<=', $cutoff);
+
+        if (!$catchUp) {
+            // Ordinary tick: only the last 48 hours (a live/late match, a result just missing). Older ones are the catch-up's business.
+            $query->where('kickoff_at', '>=', $window);
+        } else {
+            // Startup catch-up: scheduled/live matches stuck without a result are recovered whatever their age (one call each, then they
+            // become definitive or problematic); problematic statuses only while recent, so old dead fixtures cost nothing.
+            $query->where(fn ($w) => $w->whereNotIn('status', self::PROBLEMATIC_STATUSES)->orWhere('kickoff_at', '>=', $window));
+        }
+
+        return $query->pluck('id');
     }
 
     private function processItem(array $item, array $extIdMap, array $matchesById): array

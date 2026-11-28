@@ -167,9 +167,23 @@ class HomeCompetitionHierarchyTest extends TestCase
         $this->assertStringNotContainsString(route('matches.show', $other), $html);
     }
 
-    public function test_national_league_import_stays_off_the_home_even_inside_the_other_block(): void
+    public function test_national_league_import_is_grouped_in_the_other_block_when_visible(): void
     {
         config(['api-football.results_only_competitions' => [88 => 'netherlands-eredivisie'], 'api-football.national_import.league_ids' => [88]]);
+        $this->match('hungary-nb-i', 'NB I', $this->country('Hungary', 'HU'));
+        $nat = $this->match('netherlands-eredivisie', 'Eredivisie', $this->country('Netherlands', 'NL'));
+
+        $html = $this->html();
+
+        $this->assertStringContainsString(route('matches.show', $nat), $html);
+        $this->assertGreaterThan(strpos($html, 'data-testid="home-other"'), strpos($html, 'data-competition="netherlands-eredivisie"'), 'never among the main competitions');
+        $this->assertStringContainsString('2 nazioni · 2 competizioni · 2 partite', $html);
+        $this->assertDoesNotMatchRegularExpression('/<details[^>]*\bopen\b/', $html);
+    }
+
+    public function test_national_league_import_stays_off_the_home_when_visibility_is_off(): void
+    {
+        config(['api-football.results_only_competitions' => [88 => 'netherlands-eredivisie'], 'api-football.national_import.league_ids' => [88], 'api-football.national_import.public_visibility' => false]);
         $this->match('hungary-nb-i', 'NB I', $this->country('Hungary', 'HU'));
         $nat = $this->match('netherlands-eredivisie', 'Eredivisie', $this->country('Netherlands', 'NL'));
 
@@ -178,6 +192,29 @@ class HomeCompetitionHierarchyTest extends TestCase
         $this->assertStringNotContainsString('netherlands-eredivisie', $html);
         $this->assertStringNotContainsString(route('matches.show', $nat), $html);
         $this->assertStringContainsString('1 nazione · 1 competizione · 1 partita', $html, 'only NB I is counted');
+    }
+
+    public function test_query_budget_does_not_grow_with_many_national_competitions(): void
+    {
+        $slugs = [];
+        for ($i = 1; $i <= 12; $i++) {
+            $slugs[1000 + $i] = "test-nat-$i";
+        }
+        config(['api-football.results_only_competitions' => $slugs, 'api-football.national_import.league_ids' => array_keys($slugs)]);
+        $this->match('serie-a', 'Serie A', $this->country('Italy', 'IT'));
+        $this->match('test-nat-1', 'Nat 1', $this->country('Country 1', 'C1'));
+        DB::enableQueryLog();
+        $this->html();
+        $few = count(DB::getQueryLog());
+        foreach (array_slice($slugs, 1) as $i => $slug) {
+            $this->match($slug, "Nat $slug", $this->country("Country $slug", null));
+        }
+        DB::flushQueryLog();
+        $this->html();
+        $many = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertSame($few, $many, '12 national competitions cost no extra query');
     }
 
     public function test_hierarchy_costs_at_most_one_extra_query_and_none_without_other_competitions(): void

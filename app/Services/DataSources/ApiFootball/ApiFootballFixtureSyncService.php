@@ -39,8 +39,9 @@ class ApiFootballFixtureSyncService
     public function syncAllCompetitions(int $season, string $mode = self::MODE_FULL): array
     {
         $ds   = $this->dataSource();
-        // Step 152: the national-league batch import is never part of the automatic calendar refresh (one API call per league-season).
-        $nationalSlugs = MatchDataScope::nationalImportSlugs();
+        // The national-league import is part of the automatic calendar refresh only while national_import.refresh_calendar_results is on
+        // (one API call per league-season; a league with no season_external_id for $season is skipped without a call).
+        $nationalSlugs = MatchDataScope::nationalImportExcludedFromRefreshSlugs();
         $ceis = CompetitionExternalId::where('data_source_id', $ds->id)
             ->when($nationalSlugs !== [], fn ($q) => $q->whereNotIn('competition_id', fn ($s) => $s->select('id')->from('competitions')->whereIn('slug', $nationalSlugs)))
             ->get();

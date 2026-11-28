@@ -151,6 +151,28 @@ class MatchDataScope
         return array_values(array_intersect_key($map, array_flip((array) config('api-football.national_import.league_ids', []))));
     }
 
+    /**
+     * Slugs the home must NOT list: the national-import leagues unless national_import.public_visibility is on. Visibility only:
+     * it does not change nationalImportSlugs() (models, predictions) nor the refresh.
+     *
+     * @return array<int, string>
+     */
+    public static function nationalImportHiddenFromHomeSlugs(): array
+    {
+        return config('api-football.national_import.public_visibility') ? [] : self::nationalImportSlugs();
+    }
+
+    /**
+     * Slugs the serve loops (calendar + result refresh) must NOT touch: the national-import leagues unless
+     * national_import.refresh_calendar_results is on. Never enables statistics/events/odds/predictions.
+     *
+     * @return array<int, string>
+     */
+    public static function nationalImportExcludedFromRefreshSlugs(): array
+    {
+        return config('api-football.national_import.refresh_calendar_results') ? [] : self::nationalImportSlugs();
+    }
+
     /** @return array<int, int> DB ids of the results-only competitions (for callers that need the ids themselves). */
     public static function resultsOnlyCompetitionIds(): array
     {

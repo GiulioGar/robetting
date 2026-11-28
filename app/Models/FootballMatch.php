@@ -79,6 +79,25 @@ class FootballMatch extends Model
             : $query->whereNotIn($query->getModel()->getTable() . '.competition_id', fn ($s) => $s->select('id')->from('competitions')->whereIn('slug', $slugs));
     }
 
+    /** Home listing (MatchController::index and day navigation): hides the national import only while national_import.public_visibility is off. */
+    public function scopeVisibleOnHome($query)
+    {
+        return $this->excludeCompetitionSlugs($query, \App\Services\DataSources\ApiFootball\MatchDataScope::nationalImportHiddenFromHomeSlugs());
+    }
+
+    /** Result-refresh candidates: excludes the national import only while national_import.refresh_calendar_results is off. */
+    public function scopeInResultRefresh($query)
+    {
+        return $this->excludeCompetitionSlugs($query, \App\Services\DataSources\ApiFootball\MatchDataScope::nationalImportExcludedFromRefreshSlugs());
+    }
+
+    private function excludeCompetitionSlugs($query, array $slugs)
+    {
+        return $slugs === []
+            ? $query
+            : $query->whereNotIn($query->getModel()->getTable() . '.competition_id', fn ($s) => $s->select('id')->from('competitions')->whereIn('slug', $slugs));
+    }
+
     public function scopeWithPreMatchInjurySnapshot($query)
     {
         return $query->whereNotNull('injuries_fetched_at')

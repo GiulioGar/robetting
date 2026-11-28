@@ -66,8 +66,45 @@ class NationalImportPublicSurfaceTest extends TestCase
             'kickoff_at' => Carbon::parse($at, 'Europe/Rome')->utc(), 'status' => $status]);
     }
 
-    public function test_home_hides_the_national_import_but_keeps_previous_competitions(): void
+    private function candidates(bool $catchUp = false): array
     {
+        $m = new \ReflectionMethod(ApiFootballResultRefreshService::class, 'findCandidateMatchIds');
+        $m->setAccessible(true);
+
+        return $m->invoke(app(ApiFootballResultRefreshService::class), $catchUp)->all();
+    }
+
+    private function calendarSync(): void
+    {
+        config(['api-football.api_key' => 'test-key']);
+        $ds = DataSource::where('slug', 'api-football')->firstOrFail();
+        foreach ([[$this->national, $this->natSeason, '144'], [$this->serieA, $this->serieSeason, '135']] as [$c, $s, $ext]) {
+            CompetitionExternalId::create(['competition_id' => $c->id, 'data_source_id' => $ds->id, 'external_id' => $ext, 'external_name' => $c->name]);
+            SeasonExternalId::create(['competition_id' => $c->id, 'season_id' => $s->id, 'data_source_id' => $ds->id, 'external_id' => '2026', 'external_name' => '2026']);
+        }
+        Http::fake(['*' => Http::response(['errors' => [], 'results' => 0, 'paging' => ['current' => 1, 'total' => 1], 'response' => []], 200)]);
+
+        app(ApiFootballFixtureSyncService::class)->syncAllCompetitions(2026, ApiFootballFixtureSyncService::MODE_REFRESH);
+    }
+
+    public function test_home_lists_the_national_import_in_the_other_block_when_visibility_is_on(): void
+    {
+        $this->match($this->national, $this->natSeason, '2026-11-21 18:00:00');
+        $this->match($this->serieA, $this->serieSeason, '2026-11-21 20:45:00');
+        $this->match($this->nbI, $this->nbSeason, '2026-11-21 19:00:00');
+
+        $html = $this->get(route('home', ['date' => '2026-11-21']))->assertOk()->getContent();
+
+        $other = substr($html, strpos($html, 'data-testid="home-other"'));
+        $this->assertStringContainsString('data-competition="belgium-jupiler-pro-league"', $other);
+        $this->assertStringContainsString('data-competition="hungary-nb-i"', $other);
+        $this->assertStringNotContainsString('data-competition="serie-a"', $other);
+        $this->assertStringContainsString('data-competition="serie-a"', $html);
+    }
+
+    public function test_home_hides_the_national_import_when_visibility_is_off_but_keeps_previous_competitions(): void
+    {
+        config(['api-football.national_import.public_visibility' => false]);
         $this->match($this->national, $this->natSeason, '2026-11-21 18:00:00');
         $this->match($this->serieA, $this->serieSeason, '2026-11-21 20:45:00');
         $this->match($this->nbI, $this->nbSeason, '2026-11-21 19:00:00');
@@ -80,44 +117,72 @@ class NationalImportPublicSurfaceTest extends TestCase
         $this->assertStringContainsString('data-competition="hungary-nb-i"', $html, 'NB I was visible before the national import and stays so');
     }
 
-    public function test_empty_day_navigation_ignores_national_import_days(): void
+    public function test_empty_day_navigation_follows_the_visibility_flag(): void
     {
         $this->match($this->national, $this->natSeason, '2026-11-25 18:00:00');
 
-        $html = $this->get(route('home', ['date' => '2026-11-21']))->assertOk()->getContent();
+        $on = $this->get(route('home', ['date' => '2026-11-21']))->assertOk()->getContent();
+        config(['api-football.national_import.public_visibility' => false]);
+        $off = $this->get(route('home', ['date' => '2026-11-21']))->assertOk()->getContent();
 
-        // the weekly calendar legitimately lists every day of its window: the "nearest days with matches" block is what must ignore the import
-        $nearest = substr($html, strpos($html, 'data-testid="home-empty"'));
-        $this->assertStringNotContainsString('2026-11-25', $nearest, 'the only upcoming day belongs to the national import: no link to it');
+        // the weekly calendar lists every day of its window: the "nearest days with matches" block is what follows the import
+        $this->assertStringContainsString('2026-11-25', substr($on, strpos($on, 'data-testid="home-empty"')));
+        $this->assertStringNotContainsString('2026-11-25', substr($off, strpos($off, 'data-testid="home-empty"')));
     }
 
-    public function test_result_refresh_never_selects_national_import_matches(): void
+    public function test_result_refresh_selects_national_matches_only_when_the_refresh_flag_is_on_whatever_the_visibility(): void
     {
-        $nat = $this->match($this->national, $this->natSeason, '2026-01-10 18:00:00');   // past kickoff, still scheduled
-        $ser = $this->match($this->serieA, $this->serieSeason, '2026-01-10 18:00:00');
+        Carbon::setTestNow(Carbon::parse('2026-11-21 20:00:00', 'UTC'));
+        $nat = $this->match($this->national, $this->natSeason, '2026-11-21 18:00:00');   // 17:00 UTC, still scheduled
+        $ser = $this->match($this->serieA, $this->serieSeason, '2026-11-21 18:00:00');
 
-        $m = new \ReflectionMethod(ApiFootballResultRefreshService::class, 'findCandidateMatchIds');
-        $m->setAccessible(true);
-        $ids = $m->invoke(app(ApiFootballResultRefreshService::class), false)->all();
+        $this->assertContains($nat->id, $this->candidates());
+        $this->assertContains($ser->id, $this->candidates());
 
-        $this->assertContains($ser->id, $ids);
-        $this->assertNotContains($nat->id, $ids);
+        config(['api-football.national_import.public_visibility' => false]);
+        $this->assertContains($nat->id, $this->candidates(), 'visibility does not drive the refresh');
+
+        config(['api-football.national_import.refresh_calendar_results' => false, 'api-football.national_import.public_visibility' => true]);
+        $this->assertNotContains($nat->id, $this->candidates());
+        $this->assertNotContains($nat->id, $this->candidates(true));
+        $this->assertContains($ser->id, $this->candidates());
+        Carbon::setTestNow();
     }
 
-    public function test_automatic_calendar_refresh_skips_national_import_competitions(): void
+    public function test_calendar_refresh_includes_national_import_when_the_refresh_flag_is_on(): void
     {
-        config(['api-football.api_key' => 'test-key']);
-        $ds = DataSource::where('slug', 'api-football')->firstOrFail();
-        foreach ([[$this->national, $this->natSeason, '144'], [$this->serieA, $this->serieSeason, '135']] as [$c, $s, $ext]) {
-            CompetitionExternalId::create(['competition_id' => $c->id, 'data_source_id' => $ds->id, 'external_id' => $ext, 'external_name' => $c->name]);
-            SeasonExternalId::create(['competition_id' => $c->id, 'season_id' => $s->id, 'data_source_id' => $ds->id, 'external_id' => '2026', 'external_name' => '2026']);
-        }
-        Http::fake(['*' => Http::response(['errors' => [], 'results' => 0, 'paging' => ['current' => 1, 'total' => 1], 'response' => []], 200)]);
+        $this->calendarSync();
 
-        app(ApiFootballFixtureSyncService::class)->syncAllCompetitions(2026, ApiFootballFixtureSyncService::MODE_REFRESH);
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'league=144'));
+    }
+
+    public function test_calendar_refresh_skips_national_import_when_the_flag_is_off_even_if_visible(): void
+    {
+        config(['api-football.national_import.refresh_calendar_results' => false, 'api-football.national_import.public_visibility' => true]);
+        $this->calendarSync();
 
         Http::assertSentCount(1);
         Http::assertSent(fn ($r) => str_contains($r->url(), 'league=135'));
+    }
+
+    public function test_calendar_refresh_is_independent_of_visibility(): void
+    {
+        config(['api-football.national_import.public_visibility' => false]);
+        $this->calendarSync();
+
+        Http::assertSentCount(2);
+    }
+
+    public function test_flags_do_not_change_the_prediction_and_model_scope_of_the_national_import(): void
+    {
+        foreach ([[true, true], [false, false], [true, false]] as [$vis, $ref]) {
+            config(['api-football.national_import.public_visibility' => $vis, 'api-football.national_import.refresh_calendar_results' => $ref]);
+            $this->assertSame(['belgium-jupiler-pro-league'], \App\Services\DataSources\ApiFootball\MatchDataScope::nationalImportSlugs());
+            $nat = $this->match($this->national, $this->natSeason, '2026-12-01 18:00:00');
+            $this->assertNotContains($nat->id, FootballMatch::notNationalImport()->pluck('id')->all(), 'model windows keep excluding the import');
+            $this->assertNull(app(PublicMatchPredictionService::class)->predict($nat->load('competition')));
+        }
     }
 
     public function test_no_public_prediction_for_national_import_matches(): void

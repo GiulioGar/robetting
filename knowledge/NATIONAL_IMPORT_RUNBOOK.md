@@ -80,6 +80,8 @@ php artisan robetting:import-national-leagues --league=<id> --season=2026 --step
 
 ## 7. Superfici pubbliche e cicli automatici (Step 152)
 
+**Aggiornato dalla sezione 12:** home e refresh calendario/risultati sono ora governati da due flag; le esclusioni qui sotto restano valide per previsioni, modelli, statistiche e quote.
+
 Le 39 leghe sono dati descrittivi. Esclusioni esplicite (config `national_import.league_ids`, helper `MatchDataScope::nationalImportSlugs()`):
 home e navigazione dei giorni (`MatchController::index`), `ApiFootballResultRefreshService` (candidati del loop di serve), `ApiFootballFixtureSyncService::syncAllCompetitions`
 (refresh calendario di serve/admin), `PublicMatchPredictionService::predict` (nessun pronostico pubblico). Già fuori: statistiche pending/live, eventi, formazioni, quote,
@@ -147,3 +149,22 @@ Dal Step 158 le 39 leghe nazionali **entrano** nelle finestre storiche dei model
 Sono ancora escluse: Team History, Elo, Candidate47 (scope UNKNOWN, definizione del training), home, loop di serve, pronostici pubblici. `robetting:verify-national-isolation`
 (sezione 9) non e piu un controllo valido (si aspetta 0 differenze): non eseguirlo come regressione. Una finestra e fatta di partite **giocate**, non di partite con statistiche:
 una squadra con molte partite nazionali senza statistiche (es. Sabah FA) puo avere poche osservazioni valide (n5/n10 bassi); gli avvisi di storico limitato restano.
+
+## 12. Pubblicazione in home e refresh calendario/risultati (flag)
+
+Due flag indipendenti in `config/api-football.php` > `national_import` (env, default `true`; entrambi `false` = comportamento Step 152):
+
+| Flag (env) | Effetto |
+|---|---|
+| `public_visibility` (`API_FOOTBALL_NATIONAL_PUBLIC_VISIBILITY`) | home + navigazione giorni elencano le leghe nel blocco "Altre competizioni" (`FootballMatch::scopeVisibleOnHome`, `MatchDataScope::nationalImportHiddenFromHomeSlugs()`) |
+| `refresh_calendar_results` (`API_FOOTBALL_NATIONAL_REFRESH_CALENDAR_RESULTS`) | `serve` aggiorna calendario (`fixtures?league&season`, solo se l'ultimo sync ha >36h) e risultati (`fixtures?ids`, lotti da 20) (`scopeInResultRefresh`, `nationalImportExcludedFromRefreshSlugs()`) |
+
+`league_ids` e `nationalImportSlugs()` NON cambiano: restano "nessun pronostico, fuori da Team History/Elo/Candidate47 e dalle finestre CORNER/SoT/FALLI/GIALLI/GOAL-input" (`scopeNotNationalImport`, non toccato). Statistiche, eventi, formazioni, quote, infortuni: invariati (nessun refresh).
+
+**Candidati del refresh risultati (anche per le pubbliche):** mai `finished/awarded/walkover` ne `cancelled`; tick ordinario solo con kickoff nelle ultime 48 h (`RECENT_WINDOW_HOURS`); catch-up all'avvio: `scheduled/live` ferme senza risultato di qualsiasi eta, gli stati `postponed/abandoned/suspended/interrupted/tbd/unknown` solo se recenti (<48 h). Una partita rinviata/cancellata con nuova data rientra da sola: il refresh calendario non salta le non definitive e la riporta a `scheduled` con il nuovo kickoff.
+
+**Costo stimato:** ~146 chiamate/giorno medie (max ~254) contro ~78 delle sole pubbliche; calendario +39 chiamate per refresh (~ogni 36 h, solo all'avvio di serve). Quota 7.500/giorno. Le 39 leghe hanno tutte `season_external_id` 2026 (verificato); una lega senza SEI per la stagione e saltata senza chiamata.
+
+**Rischio futuro (copertura statistica):** le nuove partite nazionali ricevono il risultato ma NESSUNA statistica (il refresh statistico resta escluso). Dato che Step 158 le include nelle finestre storiche (n5/n10), man mano che le partite nuove si accumulano i campioni validi per squadra calano (righe senza statistiche non contano). Mitigazione: import controllato periodico (`national_batch_acquire --refresh-fixtures` + `robetting:import-national-leagues`), poi `robetting:verify-national-isolation`; monitorare con gli script di copertura (sezione 10).
+
+**Riavvio di `robetting:serve` (manuale):** il processo in esecuzione ha ancora il codice precedente. Dopo il deploy: 1) controllare `.env` (flag assenti = `true`); 2) fermare il processo `artisan robetting:serve` esistente (PowerShell: `Get-CimInstance Win32_Process | ? CommandLine -match 'robetting:serve'` poi `Stop-Process -Id <pid>`); 3) `php artisan config:clear`; 4) riavviare `php artisan robetting:serve` (un'unica istanza). All'avvio il catch-up recupera i risultati mancanti; il calendario si aggiorna solo se l'ultimo sync ha >36 h. Non lasciare due istanze attive.

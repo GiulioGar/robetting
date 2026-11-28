@@ -152,6 +152,12 @@ return [
         // The 39 national leagues of this import (keys of results_only_competitions). Their matches are EXCLUDED from the last-N windows of
         // the CORNER / SoT / FALLI / GIALLI feature builders (FootballMatch::scopeNotNationalImport), which otherwise scan ANY competition.
         // Hungary NB I (271) is deliberately NOT listed: it was already visible to those windows before this import and stays unchanged.
+        // Public surface and refresh of those leagues, independent of each other and of 'league_ids' (which keeps meaning "no prediction, out of model windows"):
+        //  - public_visibility: the matches are listed on the home (block "Altre competizioni") and in its day navigation (FootballMatch::scopeVisibleOnHome).
+        //  - refresh_calendar_results: the serve loops refresh their calendar (fixtures?league&season) and their results (fixtures?ids=...); never statistics/events/odds/predictions.
+        // Set either to false (env) to restore the Step 152 behaviour. NB: with the refresh on, new national matches get a result but NO statistics (see runbook section 12).
+        'public_visibility'        => (bool) env('API_FOOTBALL_NATIONAL_PUBLIC_VISIBILITY', true),
+        'refresh_calendar_results' => (bool) env('API_FOOTBALL_NATIONAL_REFRESH_CALENDAR_RESULTS', true),
         'league_ids'    => [88, 94, 95, 103, 106, 113, 119, 144, 164, 172, 179, 197, 203, 207, 210, 218, 244, 283, 286, 310, 312, 315, 318, 327, 332, 333, 342, 345, 357, 362, 365, 367, 373, 383, 389, 408, 419, 664, 758],
     ],
 ];
