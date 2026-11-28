@@ -9,6 +9,7 @@ use App\Models\FootballMatch;
 use App\Models\GoalOddsSnapshot;
 use App\Models\MatchExternalId;
 use App\Models\Season;
+use App\Services\Odds\OddsQuoteVerificationRecorder;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -34,8 +35,11 @@ use Illuminate\Support\Str;
  * ── Append-only + dedup ─────────────────────────────────────────────────────
  * One observation = the COMPLETE selections of one (match, bookmaker, market, line) at one fetch,
  * written together under a shared observation_id. If the latest stored observation has identical
- * odds for every selection AND the same provider_updated_at it is a duplicate; otherwise a new
- * observation is appended.
+ * odds for every selection AND the same provider_updated_at AND the kickoff stored on it still equals the
+ * match's kickoff it is a duplicate; otherwise (including a changed kickoff) a new observation is appended.
+ * A duplicate is still a VERIFICATION: when config odds-observatory.record_verifications is on, the page's
+ * valid and complete observations (new or duplicate) are recorded in odds_quote_verifications, in the same
+ * transaction as the page's snapshots. Discarded/incomplete pairs, skipped fixtures and failed requests record nothing.
  *
  * ── Pre-match validity ──────────────────────────────────────────────────────
  * Stored only if the match is still `scheduled`, fetched_at < kickoff_at (kickoff as known at fetch
@@ -188,7 +192,8 @@ class ApiFootballGoalOddsSyncService
                     $pages++;
                     $remaining = $response->requestsRemaining ?? $remaining;
 
-                    $r = $this->storePage($response->response, $candidates, $fetchedAt);
+                    // snapshots and verifications of one page commit (or roll back) together
+                    $r = DB::transaction(fn () => $this->storePage($response->response, $candidates, $fetchedAt));
                     $created    += $r['created'];
                     $duplicates += $r['duplicates'];
                     $skipped    += $r['skipped'];
@@ -247,6 +252,8 @@ class ApiFootballGoalOddsSyncService
             }
         }
         $latest = $this->latestObservations(array_keys($pageMatches), $dsId);
+        $recorder = app(OddsQuoteVerificationRecorder::class);
+        $verifications = [];
 
         foreach ($items as $item) {
             $match = $candidates->get((string) ($item['fixture']['id'] ?? ''));
@@ -281,8 +288,9 @@ class ApiFootballGoalOddsSyncService
                         $key  = $match->id . '|' . (int) $bookmaker['id'] . '|' . $obs['market'] . '|' . $this->lineKey($obs['line']);
                         $prev = $latest[$key] ?? null;
 
-                        if ($prev !== null && $this->sameObservation($prev, $obs['selections'], $providerUpdatedAt)) {
+                        if ($prev !== null && $this->sameObservation($prev, $obs['selections'], $providerUpdatedAt, $match)) {
                             $duplicates++;
+                            $verifications[] = $this->verification($match, (int) $bookmaker['id'], $obs, (string) reset($prev)->observation_id, $providerUpdatedAt, $fetchedAt);
                             continue;
                         }
 
@@ -311,12 +319,26 @@ class ApiFootballGoalOddsSyncService
                         });
                         $latest[$key] = $rows; // a bookmaker repeated within a response must not double-insert
                         $created++;
+                        $verifications[] = $this->verification($match, (int) $bookmaker['id'], $obs, $observationId, $providerUpdatedAt, $fetchedAt);
                     }
                 }
             }
         }
 
+        if ($verifications !== [] && $recorder->enabled()) {
+            $recorder->record($verifications);
+        }
+
         return compact('created', 'duplicates', 'skipped', 'discarded');
+    }
+
+    /** @param array{market:string, line:?float} $obs */
+    private function verification(FootballMatch $match, int $bookmakerId, array $obs, string $observationId, ?Carbon $providerUpdatedAt, Carbon $fetchedAt): array
+    {
+        return [
+            'match_id' => $match->id, 'bookmaker_id' => $bookmakerId, 'market' => $obs['market'], 'line' => $obs['line'], 'snapshot_ref' => $observationId,
+            'provider_updated_at' => $providerUpdatedAt, 'kickoff_at' => $match->kickoff_at, 'verified_at' => $fetchedAt,
+        ];
     }
 
     /**
@@ -349,10 +371,20 @@ class ApiFootballGoalOddsSyncService
      * @param array<string, GoalOddsSnapshot>                    $prev  selection => latest stored row
      * @param array<string, array{odd:float,label:string}>       $selections
      */
-    private function sameObservation(array $prev, array $selections, ?Carbon $providerUpdatedAt): bool
+    private function sameObservation(array $prev, array $selections, ?Carbon $providerUpdatedAt, FootballMatch $match): bool
     {
         if (array_diff_key($selections, $prev) !== [] || array_diff_key($prev, $selections) !== []) {
             return false;
+        }
+
+        // all selections must belong to ONE observation, still certified for the match's current kickoff
+        if (count(array_unique(array_map(fn ($r) => (string) $r->observation_id, $prev))) !== 1) {
+            return false;
+        }
+        foreach ($prev as $row) {
+            if ($row->kickoff_at?->getTimestamp() !== $match->kickoff_at->getTimestamp()) {
+                return false;
+            }
         }
 
         $newTs = $providerUpdatedAt?->getTimestamp();
