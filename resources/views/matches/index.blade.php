@@ -142,6 +142,35 @@
     .rb-panel__flags { position: absolute; top: -.9rem; right: 0; display: flex; gap: .25rem; white-space: nowrap; }
     .rb-panel--na .rb-panel__head { display: flex; }
     .rb-mkt--na { justify-content: center; }
+    /* Experimental "Quota media + VALUE" (flag value-comparison.enabled). Every column (1X2 cell / Over-Under option) has the SAME structure and metrics:
+       label, %, bar, mean odd, reserved VALUE slot. The meaning of the odd is stated once in the shared header (desktop) or once per card (phones). */
+    .rb-row.rb-row--cmp { min-height: 0; padding-top: .4rem; padding-bottom: .45rem; }
+    .rb-has-cmp .rb-mkt--x12, .rb-has-cmp .rb-panel { justify-content: flex-start; }
+    .rb-has-cmp .rb-mkt--x12 { gap: 0; }
+    .rb-has-cmp .rb-mkt__cells { grid-auto-columns: minmax(0, 1fr); }
+    .rb-has-cmp .rb-cell, .rb-has-cmp .rb-opt { gap: .1rem; padding: .15rem .3rem .2rem; line-height: 1.1; }
+    .rb-has-cmp .rb-cell__v, .rb-has-cmp .rb-opt__v { line-height: 1.05; }
+    .rb-has-cmp .rb-opt__l { color: #7b8c84; }
+    .rb-has-cmp .rb-panel--cmp { padding: 0; gap: 0; background: #f1f6f3; }
+    .rb-panel--cmp .rb-panel__bar { display: none; }
+    .rb-panel--cmp .rb-panel__duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .2rem; }
+    .rb-panel--cmp .rb-opt { align-items: stretch; border-color: transparent; } .rb-panel--cmp .rb-opt > span { text-align: center; }
+    .rb-opt--top .rb-cell__bar i { background: #16804A; }
+    .rb-cell--value, .rb-opt--value { background: #dcefe3; border-color: #a5d3b8; }   /* the same treatment for 1X2 and Over/Under */
+    .rb-q { display: flex; flex-direction: column; align-items: center; align-self: stretch; gap: .05rem; border-radius: .3rem; cursor: pointer; min-width: 0; }
+    .rb-q:focus-visible { outline: 2px solid #16804A; outline-offset: 1px; }
+    .rb-q__odd { font-size: .76rem; font-weight: 700; line-height: 1.1; color: #2c3f37; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .rb-q__slot { display: flex; align-items: center; justify-content: center; width: 100%; height: 14px; }
+    .rb-value { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 14px; padding: 0; background: none; color: #176344; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; line-height: 14px; max-width: 100%; white-space: nowrap; }
+    .rb-value img { display: block; flex: none; width: 15px; height: 15px; }
+    .rb-cmp-note { display: none; }
+    .rb-cols__label small { font-size: inherit; font-weight: 500; letter-spacing: .04em; opacity: .85; }
+    .rb-tip { position: fixed; z-index: 1100; width: min(19rem, calc(100vw - 1rem)); padding: .6rem .75rem; border-radius: .6rem; background: #14392b; color: #eaf3ee; font-size: .78rem; line-height: 1.35; box-shadow: 0 8px 24px rgba(10,30,22,.28); }
+    .rb-tip[hidden] { display: none; }
+    .rb-tip strong { display: block; margin-bottom: .3rem; font-size: .82rem; }
+    .rb-tip dl { display: grid; grid-template-columns: 1fr auto; gap: .15rem .75rem; margin: 0 0 .45rem; }
+    .rb-tip dt { font-weight: 400; color: #b9d3c6; } .rb-tip dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+    .rb-tip p { margin: 0; font-size: .7rem; color: #b9d3c6; }
     .rb-mk { display: grid; gap: .65rem; margin: 0 0 1rem; padding: .8rem 1rem .85rem; background: #fff; border: 1px solid #cfdcd5; border-radius: .75rem; box-shadow: 0 1px 3px rgba(20,57,43,.08); }
     .rb-mk__row { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .9rem; min-width: 0; }
     .rb-mk__title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.2; color: var(--rb-green); }
@@ -322,6 +351,17 @@
         .rb-panel__duo { gap: .2rem; } .rb-opt { padding: .1rem .1rem .15rem; }
         .rb-row__na { flex-direction: row; gap: .5rem; align-items: baseline; }
     }
+    @container (max-width: 46rem) { .rb-row--cmp .rb-cmp-note { display: block; margin-left: auto; padding-right: .1rem; font-size: .62rem; font-weight: 500; color: #7b8c84; white-space: nowrap; } }   /* phones: the shared header is hidden, the note says it once per card */
+    @container (max-width: 24rem) {   /* narrow phones (390 / 320): the two blocks share the row almost evenly and VALUE tightens so no column grows */
+        .rb-has-cmp .rb-mkt--x12 { flex: 5 1 0; } .rb-has-cmp .rb-panel { flex: 4 1 0; }
+        .rb-has-cmp .rb-mkt__cells { gap: .2rem; } .rb-has-cmp .rb-cell, .rb-has-cmp .rb-opt { padding-left: .1rem; padding-right: .1rem; }
+        .rb-q__odd { font-size: .72rem; }
+        .rb-value { font-size: 10px; letter-spacing: 0; }
+    }
+    @container (max-width: 20rem) {   /* 320px */
+        .rb-has-cmp .rb-cell, .rb-has-cmp .rb-opt { padding-left: .05rem; padding-right: .05rem; }
+        .rb-value { font-size: 10px; }
+    }
 </style>
 
 <div class="rb-home" data-testid="home-dashboard">
@@ -455,6 +495,7 @@
 <script src="{{ asset('js/robetting-calendar.js') }}?v={{ @filemtime(public_path('js/robetting-calendar.js')) }}" defer></script>
 <script src="{{ asset('js/robetting-market-sticky.js') }}?v={{ @filemtime(public_path('js/robetting-market-sticky.js')) }}" defer></script>
 @if(($oddsObservatory ?? null) !== null)
+<script src="{{ asset('js/robetting-value-tip.js') }}?v={{ @filemtime(public_path('js/robetting-value-tip.js')) }}" defer></script>
 <script src="{{ asset('js/robetting-odds.js') }}?v={{ @filemtime(public_path('js/robetting-odds.js')) }}" defer></script>
 @endif
 

@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Services\Odds;
+
+use App\Models\FootballMatch;
+use App\Models\Prediction;
+use App\Services\Prediction\PublicPredictionRefreshService;
+use App\Services\Prediction\StatFamilyScope;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Home "Quota media + VALUE" (experimental, display only). Batch, DB only: two aggregated reads (1X2 and Over/Under snapshots joined to
+ * odds_quote_verifications) on top of the predictions the home already loaded. No per-match query, no API call.
+ *
+ * Per outcome, with p = ROBETTING probability (unrounded):
+ *   mean_odd = arithmetic mean of the valid bookmaker odds of the SAME market/line   fair_odd = 1 / p   implied = 1 / mean_odd
+ *   ev       = p * mean_odd - 1                                                      value  = ev > min_ev (strictly)
+ * `implied` is the probability of the MEAN ODD, not the margin-free bookmaker consensus (that is a different quantity, not used here).
+ * Arithmetic is done with bcmath on the stored decimal strings, so an EV of exactly 0 is exactly 0 (never a float artefact).
+ *
+ * VALUE is a theoretical mathematical flag: not a certification of the model, and the mean odd is not proof of an obtainable quote.
+ *
+ * A comparison exists only when ALL hold: feature flag on; match scheduled and not started; competition in the model's validated core scope
+ * (UEFA / experimental / out-of-sample competitions are excluded); a stored Candidate47 prediction; at least `min_bookmakers` valid bookmakers
+ * (same freshness / coherence / kickoff rules as the Osservatorio Quote, via HomeOddsObservatory::assessVerified: only the LATEST observation
+ * of a bookmaker counts, an excluded one is never replaced by an older one). 1X2 and Over/Under are resolved independently.
+ */
+final class HomeValueComparison
+{
+    private const SCALE = 18;
+
+    public function __construct(private readonly HomeOddsObservatory $rules)
+    {
+    }
+
+    /**
+     * @param  Collection<int, FootballMatch>  $matches     the day's matches (competition loaded)
+     * @param  Collection<int, Prediction>     $predictions stored public_latest rows keyed by match id (already pre-match filtered)
+     * @param  array<int, array{over: float, under: float}>|null  $overUnder  GOAL Over/Under probabilities per match for $line (null = not shown)
+     * @return array<int, array{x12: ?array<string, array<string, mixed>>, ou: ?array<string, mixed>}>  match id => comparison (matches without any are absent)
+     */
+    public function build(Collection $matches, Collection $predictions, ?array $overUnder = null, ?float $line = null, ?CarbonInterface $now = null): array
+    {
+        if (! config('value-comparison.enabled')) {
+            return [];
+        }
+        $now = ($now ?? Carbon::now())->copy();
+        $nowStr = $now->copy()->utc()->format('Y-m-d H:i:s');
+
+        $eligible = $matches->filter(fn (FootballMatch $m) => $m->status === 'scheduled' && $m->kickoff_at !== null
+            && $m->kickoff_at->copy()->utc()->format('Y-m-d H:i:s') > $nowStr
+            && StatFamilyScope::resolve($m->competition?->slug) === StatFamilyScope::CORE
+            && ($predictions[$m->id] ?? null) !== null
+            && $predictions[$m->id]->model_key === PublicPredictionRefreshService::MODEL_KEY);
+        if ($eligible->isEmpty()) {
+            return [];
+        }
+
+        $ids = $eligible->pluck('id')->map(fn ($i) => (int) $i)->all();
+        $kickoff = $eligible->mapWithKeys(fn (FootballMatch $m) => [(int) $m->id => $m->kickoff_at->copy()->utc()->format('Y-m-d H:i:s')]);
+        $oneX2 = $this->oneX2Quotes($ids, $kickoff->all(), $now);
+        $ou = ($overUnder !== null && $line !== null) ? $this->overUnderQuotes($ids, $kickoff->all(), $line, $now) : [];
+
+        $out = [];
+        foreach ($eligible as $m) {
+            $id = (int) $m->id;
+            $p = $predictions[$id];
+            $x12 = null;
+            if (isset($oneX2[$id])) {
+                $probs = ['home' => $p->probability_home, 'draw' => $p->probability_draw, 'away' => $p->probability_away];
+                $x12 = $this->compare($probs, $oneX2[$id]);
+            }
+            $ouCmp = null;
+            if (isset($ou[$id], $overUnder[$id])) {
+                $ouCmp = $this->compare(['over' => $overUnder[$id]['over'], 'under' => $overUnder[$id]['under']], $ou[$id]);
+                if ($ouCmp !== null) {
+                    $ouCmp['line'] = $line;
+                }
+            }
+            if ($x12 !== null || $ouCmp !== null) {
+                $out[$id] = ['x12' => $x12, 'ou' => $ouCmp];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $probabilities  outcome => ROBETTING probability
+     * @param  list<array<string, string>>  $quotes  one entry per valid bookmaker: outcome => odd (decimal string)
+     * @return array<string, array<string, mixed>>|null  null when there are fewer valid bookmakers than the minimum or an unusable probability
+     */
+    public function compare(array $probabilities, array $quotes): ?array
+    {
+        if (count($quotes) < max(1, (int) config('value-comparison.min_bookmakers'))) {
+            return null;
+        }
+        $minEv = $this->dec((float) config('value-comparison.min_ev'));
+        $out = [];
+        foreach ($probabilities as $outcome => $p) {
+            if ($p === null || ! is_numeric($p) || ! is_finite((float) $p) || (float) $p <= 0.0 || (float) $p >= 1.0) {
+                return null;
+            }
+            $sum = '0';
+            foreach ($quotes as $q) {
+                $sum = bcadd($sum, $q[$outcome], 8);
+            }
+            $mean = bcdiv($sum, (string) count($quotes), self::SCALE);
+            if (bccomp($mean, '1', self::SCALE) <= 0) {
+                return null;
+            }
+            $ev = bcsub(bcmul($this->dec((float) $p), $mean, self::SCALE), '1', self::SCALE);
+            $out[$outcome] = [
+                'probability' => (float) $p,
+                'mean_odd'    => (float) $mean,
+                'fair_odd'    => 1.0 / (float) $p,
+                'implied'     => 1.0 / (float) $mean,
+                'ev'          => (float) $ev,
+                'value'       => bccomp($ev, $minEv, self::SCALE) === 1,
+                'bookmakers'  => count($quotes),
+            ];
+        }
+
+        return $out;
+    }
+
+    private function dec(float $v): string
+    {
+        return number_format($v, 12, '.', '');
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @param  array<int, string>  $kickoff  match id => UTC kickoff
+     * @return array<int, list<array{home: string, draw: string, away: string}>>
+     */
+    private function oneX2Quotes(array $ids, array $kickoff, CarbonInterface $now): array
+    {
+        $latestIds = DB::table('odds_snapshots')->selectRaw('MAX(id)')
+            ->whereIn('match_id', $ids)
+            ->where('bet_id', (int) config('api-football.odds.match_winner_bet_id', 1))
+            ->groupBy('match_id', 'bookmaker_id');
+
+        $rows = DB::table('odds_snapshots as o')
+            ->leftJoin('odds_quote_verifications as v', function ($j) {
+                $j->on('v.match_id', '=', 'o.match_id')->on('v.bookmaker_id', '=', 'o.bookmaker_id')->where('v.market', '1x2')->where('v.line', 0);
+            })
+            ->whereIn('o.id', $latestIds)
+            ->get(['o.id', 'o.match_id', 'o.bookmaker_id', 'o.home_odd', 'o.draw_odd', 'o.away_odd', 'o.provider_updated_at', 'o.fetched_at', 'o.kickoff_at',
+                'v.snapshot_ref as v_ref', 'v.kickoff_at as v_kickoff', 'v.last_verified_at as v_at']);
+
+        $out = [];
+        foreach ($rows as $r) {
+            if ($this->rules->assessVerified($r, (string) $r->id, $kickoff[$r->match_id] ?? null, [$r->home_odd, $r->draw_odd, $r->away_odd], $now) === false) {
+                continue;
+            }
+            $out[(int) $r->match_id][(int) $r->bookmaker_id] = ['home' => $this->odd($r->home_odd), 'draw' => $this->odd($r->draw_odd), 'away' => $this->odd($r->away_odd)];
+        }
+
+        return array_map('array_values', $out);
+    }
+
+    /**
+     * Over/Under of ONE total line (same market, same line, one observation per bookmaker with exactly one Over and one Under).
+     *
+     * @param  list<int>  $ids
+     * @param  array<int, string>  $kickoff
+     * @return array<int, list<array{over: string, under: string}>>
+     */
+    private function overUnderQuotes(array $ids, array $kickoff, float $line, CarbonInterface $now): array
+    {
+        $latestObservations = DB::table('goal_odds_snapshots')->select('observation_id')->whereIn('id',
+            DB::table('goal_odds_snapshots')->selectRaw('MAX(id)')
+                ->whereIn('match_id', $ids)
+                ->where('market', 'total_goals')->where('line', $line)->groupBy('match_id', 'bookmaker_id'));
+
+        $rows = DB::table('goal_odds_snapshots as o')
+            ->leftJoin('odds_quote_verifications as v', function ($j) use ($line) {
+                $j->on('v.match_id', '=', 'o.match_id')->on('v.bookmaker_id', '=', 'o.bookmaker_id')->where('v.market', 'total_goals')->where('v.line', $line);
+            })
+            ->whereIn('o.observation_id', $latestObservations)
+            ->get(['o.id', 'o.match_id', 'o.bookmaker_id', 'o.observation_id', 'o.selection', 'o.odd', 'o.provider_updated_at', 'o.fetched_at', 'o.kickoff_at',
+                'v.snapshot_ref as v_ref', 'v.kickoff_at as v_kickoff', 'v.last_verified_at as v_at']);
+
+        $out = [];
+        foreach ($rows->groupBy('observation_id') as $observationId => $obs) {
+            $first = $obs->first();
+            $over = $obs->where('selection', 'over');
+            $under = $obs->where('selection', 'under');
+            $sameOrigin = $obs->every(fn ($r) => $r->match_id === $first->match_id && $r->bookmaker_id === $first->bookmaker_id
+                && $r->fetched_at === $first->fetched_at && $r->kickoff_at === $first->kickoff_at);
+            if ($obs->count() !== 2 || $over->count() !== 1 || $under->count() !== 1 || ! $sameOrigin) {
+                continue;
+            }
+            if ($this->rules->assessVerified($first, (string) $observationId, $kickoff[$first->match_id] ?? null, [$over->first()->odd, $under->first()->odd], $now) === false) {
+                continue;
+            }
+            $out[(int) $first->match_id][(int) $first->bookmaker_id] = ['over' => $this->odd($over->first()->odd), 'under' => $this->odd($under->first()->odd)];
+        }
+
+        return array_map('array_values', $out);
+    }
+
+    /** Odd as a fixed-scale decimal string (exact, whatever the driver returned). */
+    private function odd(mixed $v): string
+    {
+        return number_format((float) $v, 6, '.', '');
+    }
+}

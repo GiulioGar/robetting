@@ -26,6 +26,7 @@ use App\Models\Prediction;
 use App\Services\Matches\HomeFinishedMarketResolver;
 use App\Services\Matches\MatchMarketOddsBuilder;
 use App\Services\Odds\HomeOddsObservatory;
+use App\Services\Odds\HomeValueComparison;
 use App\Services\Odds\MarketConsensusService;
 use App\Services\Odds\ModelMarketDiagnostics;
 use App\Services\Matches\PreferredMatchStatisticResolver;
@@ -137,6 +138,8 @@ class MatchController extends Controller
         $marketData = $market['family'] === null
             ? $this->goalOverUnder($predictions, $market['line'])
             : $this->statMarketOverUnder($predictive, $market['family'], $market['line']);
+        // Experimental "Quota media + VALUE" (flag): scheduled, not-yet-started matches only; GOAL Over/Under only when GOAL is the selected market.
+        $valueComparison = app(HomeValueComparison::class)->build($predictive, $predictions, $market['family'] === null ? $marketData : null, $market['family'] === null ? $market['line'] : null);
         // Real totals of the selected market for the finished matches (any competition, with or without a prediction): batched, no feature builder.
         $finishedMarket = app(HomeFinishedMarketResolver::class)->resolve($matches, $market);
 
@@ -177,6 +180,7 @@ class MatchController extends Controller
             'market' => $market,
             'marketData' => $marketData,
             'finishedMarket' => $finishedMarket,
+            'valueComparison' => $valueComparison,
             'prevDate'   => $date->copy()->subDay()->format('Y-m-d'),
             'nextDate'   => $date->copy()->addDay()->format('Y-m-d'),
             'todayDate'  => $today->format('Y-m-d'),

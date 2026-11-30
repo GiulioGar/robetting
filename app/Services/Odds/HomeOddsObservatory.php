@@ -296,13 +296,13 @@ class HomeOddsObservatory
     }
 
     /**
-     * Validity of the LATEST observation of one (match, bookmaker).
+     * Validity of the LATEST observation of one (match, bookmaker). Public only so HomeValueComparison applies the very same freshness rules.
      *
      * @param  object  $r  needs fetched_at, kickoff_at, provider_updated_at, v_ref, v_kickoff, v_at
      * @param  list<mixed>  $odds
      * @return false|string|null  false = excluded; otherwise the usable verification time (UTC string) or null when the observation is not verified
      */
-    private function assessVerified(object $r, string $ref, ?string $matchKickoff, array $odds, CarbonInterface $now): false|string|null
+    public function assessVerified(object $r, string $ref, ?string $matchKickoff, array $odds, CarbonInterface $now): false|string|null
     {
         $nowStr = $now->copy()->utc()->format('Y-m-d H:i:s');
         // certified pre-match, for the kickoff the match still has, complete and coherent

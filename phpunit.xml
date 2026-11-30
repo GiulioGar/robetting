@@ -34,6 +34,7 @@
         <env name="ODDS_OBSERVATORY_ENABLED" value="false"/>
         <env name="ODDS_RECORD_VERIFICATIONS" value="false"/>
         <env name="ODDS_OBSERVATORY_USE_VERIFICATION" value="false"/>
+        <env name="VALUE_COMPARISON_ENABLED" value="false"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
