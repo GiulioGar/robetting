@@ -303,4 +303,18 @@ class HomeFinishedCardTest extends TestCase
         // each score cell follows ITS team inside the single match grid (team, score, team, score): rows stay aligned when a name wraps
         $this->assertMatchesRegularExpression('/class="rb-row__match">\s*<div class="rb-row__team">.*?<\/div>\s*<div class="rb-row__sc is-live"[^>]*>1<\/div>\s*<div class="rb-row__team">.*?<\/div>\s*<div class="rb-row__sc is-live"[^>]*>0<\/div>/s', $card);
     }
+
+    public function test_on_phones_the_real_total_wraps_by_content_with_split_and_bar_kept_together(): void
+    {
+        $m = $this->match('serie-a', 'finished', self::DAY . ' 18:00:00', 3, 2);
+
+        $html = $this->html();
+        $card = $this->card($html, $m);
+
+        // split and bar share one wrapper, after the verdict, so on phones they move together under the total when the line is short
+        $this->assertMatchesRegularExpression('/data-testid="home-final-verdict"[^>]*>Over 2\.5<\/span><\/div>\s*<div class="rb-stat__dist">\s*<div class="rb-stat__split">.*?<\/div>\s*<div class="rb-stat__bar"/s', $card);
+        $this->assertStringContainsString('.rb-row--finished .rb-stat { display: flex; flex-wrap: wrap;', $html);
+        $this->assertStringContainsString('.rb-row--finished .rb-stat__dist { flex: 1 1 6.5rem; }', $html);
+        $this->assertStringContainsString('.rb-stat__dist { display: grid; gap: .2rem; min-width: 0; }', $html, 'desktop keeps split above bar with the old spacing');
+    }
 }

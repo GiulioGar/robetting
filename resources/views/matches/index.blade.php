@@ -198,6 +198,7 @@
     .rb-stat__verdict-row { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; }
     .rb-stat__verdict { padding: .03rem .5rem; border: 1px solid #16804A; border-radius: .4rem; background: #fff; color: #14733f; font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .rb-stat__verdict-row small { font-size: .7rem; color: #7b8c84; white-space: nowrap; }
+    .rb-stat__dist { display: grid; gap: .2rem; min-width: 0; }
     .rb-stat__split span { white-space: nowrap; }
     .rb-stat__split { display: flex; justify-content: space-between; gap: .75rem; font-size: .72rem; line-height: 1.2; color: #5b6f66; }
     .rb-stat__split b { font-size: .85rem; font-weight: 700; color: #28403a; font-variant-numeric: tabular-nums; }
@@ -350,6 +351,22 @@
         .rb-mkt__cells { gap: .3rem; } .rb-cell { padding: .15rem .1rem .25rem; } .rb-cell__v, .rb-opt__v { font-size: 1.1rem; }
         .rb-panel__duo { gap: .2rem; } .rb-opt { padding: .1rem .1rem .15rem; }
         .rb-row__na { flex-direction: row; gap: .5rem; align-items: baseline; }
+    }
+    @container (max-width: 46rem) {   /* phones, finished matches: compact time line and a one-line statistical total (label+total | verdict | split over its bar) */
+        .rb-row.rb-row--finished { padding: .4rem .75rem .45rem; gap: .25rem .6rem; }
+        .rb-row--finished .rb-row__when { gap: .4rem; line-height: 1.1; }
+        .rb-row--finished .rb-row__time { font-size: .78rem; }
+        .rb-row--finished .rb-pill { font-size: .62rem; line-height: 1.35; }
+        .rb-row--finished .rb-stat { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; padding: .3rem .55rem; }
+        .rb-row--finished .rb-stat__side, .rb-row--finished .rb-stat__verdict-row { display: contents; }
+        .rb-row--finished .rb-stat__main { flex: none; gap: .4rem; }
+        .rb-row--finished .rb-stat__label { font-size: .6rem; }
+        .rb-row--finished .rb-stat__total { font-size: 1.15rem; }
+        .rb-row--finished .rb-stat__verdict { flex: none; font-size: .72rem; }
+        .rb-row--finished .rb-stat__dist { flex: 1 1 6.5rem; }   /* split + bar stay together; they drop under the total only when the line is too short */
+        .rb-row--finished .rb-stat__split { gap: .5rem; font-size: .68rem; }
+        .rb-row--finished .rb-stat__split b { font-size: .78rem; }
+        .rb-row--finished .rb-stat__bar { height: 4px; }
     }
     @container (max-width: 46rem) { .rb-row--cmp .rb-cmp-note { display: block; margin-left: auto; padding-right: .1rem; font-size: .62rem; font-weight: 500; color: #7b8c84; white-space: nowrap; } }   /* phones: the shared header is hidden, the note says it once per card */
     @container (max-width: 24rem) {   /* narrow phones (390 / 320): the two blocks share the row almost evenly and VALUE tightens so no column grows */

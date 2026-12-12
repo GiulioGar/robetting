@@ -76,8 +76,10 @@
                 <div class="rb-stat__main"><span class="rb-stat__label">Totale {{ $totalLabel }}</span><span class="rb-stat__total" data-testid="home-final-total">{{ $fin['total'] }}</span></div>
                 <div class="rb-stat__side">
                     <div class="rb-stat__verdict-row"><span class="rb-stat__verdict" data-testid="home-final-verdict" title="Esito reale rispetto alla soglia selezionata">{{ $fin['over'] ? 'Over' : 'Under' }} {{ $mktLine }}</span></div>
+                    <div class="rb-stat__dist">
                     <div class="rb-stat__split"><span>Casa <b>{{ $fin['home'] }}</b></span><span>Ospite <b>{{ $fin['away'] }}</b></span></div>
                     <div class="rb-stat__bar" aria-hidden="true">@if($fin['total'] === 0)<i class="is-empty" style="width: 100%"></i>@endif @if($fin['home'] > 0)<i class="is-home" style="width: {{ number_format($fin['home'] / $fin['total'] * 100, 1, '.', '') }}%"></i>@endif @if($fin['away'] > 0)<i class="is-away" style="width: {{ number_format($fin['away'] / $fin['total'] * 100, 1, '.', '') }}%"></i>@endif </div>
+                    </div>
                 </div>
             </div>
             @else
