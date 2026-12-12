@@ -103,7 +103,7 @@ class ServeLocal extends Command
             $this->runPendingStats($statsService);
             $this->runPendingEvents($eventsService);
             $this->runPendingInjuries($injuriesService);
-            $this->runOddsSync();
+            $this->runPeriodicOddsSync();
             $this->runPeriodicOfficialCapture();
             $this->runPeriodicPublicPredictionsRefresh();
         }
@@ -443,10 +443,22 @@ class ServeLocal extends Command
     }
 
     /**
-     * Odds GOAL — pre-match goal-market collection (core leagues), STARTUP ONLY (not in the periodic loop).
-     * The service enforces its own per-competition ~3h throttle. Fail-safe and non-blocking: a GOAL-odds
-     * failure is reported but never stops the startup, the portal or the official predictions capture
-     * (it does not affect the result/calendar sync gate).
+     * Periodic tick of the serve loop for the pre-match quotes: 1X2 then GOAL. Each service enforces its own
+     * per-competition ~3h throttle, so most ticks make no API call; with serve up the GOAL verifications stay
+     * within the observatory freshness window instead of ageing from the startup fetch. The GOAL evaluation
+     * register is NOT run here: it stays startup-only (research sampling unchanged).
+     */
+    public function runPeriodicOddsSync(): void
+    {
+        $this->runOddsSync();
+        $this->runGoalOddsSync();
+    }
+
+    /**
+     * Odds GOAL — pre-match goal-market collection (core leagues + UEFA), at startup and on every loop tick
+     * (runPeriodicOddsSync). The service enforces its own per-competition ~3h throttle. Fail-safe and non-blocking:
+     * a GOAL-odds failure is reported but never stops the startup, the loop, the portal or the official
+     * predictions capture (it does not affect the result/calendar sync gate).
      */
     private function runGoalOddsSync(): void
     {

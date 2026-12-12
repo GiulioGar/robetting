@@ -23,7 +23,7 @@ use Mockery\MockInterface;
 use Tests\TestCase;
 
 /**
- * `robetting:serve` startup runs the GOAL-odds sync once (startup only), reports its failures, and a GOAL-odds
+ * `robetting:serve` startup runs the GOAL-odds sync once at startup (the loop ticks are covered by ServeLocalPeriodicGoalOddsTest), reports its failures, and a GOAL-odds
  * failure never stops the startup nor the official predictions capture. All API services are mocked.
  */
 class ServeLocalGoalOddsTest extends TestCase
