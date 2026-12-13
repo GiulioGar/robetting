@@ -54,7 +54,13 @@ class HomeFinishedTimeline
 
         $marks = [];
         $goals = ['home' => 0, 'away' => 0];
+        $shootout = false;
         foreach ($events as $e) {
+            $detail = is_array($e->detail) ? $e->detail : (json_decode((string) $e->detail, true) ?: []);
+            if (($detail['comments'] ?? null) === 'Penalty Shootout') {
+                $shootout = true;   // penalties after extra time are not goals of the match: not drawn, not counted
+                continue;
+            }
             $side = $e->team_id === $m->home_team_id ? 'home' : ($e->team_id === $m->away_team_id ? 'away' : null);
             if ($side === null || $e->minute === null) {
                 return null;
@@ -63,7 +69,6 @@ class HomeFinishedTimeline
             if ($kind === 'goal') {
                 $goals[$side]++;
             }
-            $detail = is_array($e->detail) ? $e->detail : (json_decode((string) $e->detail, true) ?: []);
             $own = $e->event_type === 'own_goal';
             $pen = ! $own && ($detail['api_detail'] ?? null) === 'Penalty';
             $note = $own ? ' (autogol)' : ($pen ? ' (rigore)' : '');
@@ -84,7 +89,7 @@ class HomeFinishedTimeline
             return null;   // incomplete or inconsistent feed: never draw a timeline that contradicts the result
         }
 
-        $end = max(90, ...array_map(fn ($k) => $k['minute'], $marks)) > 90 ? 120 : 90;
+        $end = $shootout || max(90, ...array_map(fn ($k) => $k['minute'], $marks)) > 90 ? 120 : 90;   // a shootout implies extra time
         // Marks of the same side closer than ~8% of the axis (about one dot) are stacked on a second lane (never shifted in time).
         $last = ['home' => [-100, -100], 'away' => [-100, -100]];
         foreach ($marks as &$k) {

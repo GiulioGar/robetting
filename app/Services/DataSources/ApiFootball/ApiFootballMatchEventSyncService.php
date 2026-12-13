@@ -8,6 +8,7 @@ use App\Models\MatchEvent;
 use App\Models\MatchExternalId;
 use App\Models\Season;
 use App\Models\TeamExternalId;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ApiFootballMatchEventSyncService
@@ -339,20 +340,29 @@ class ApiFootballMatchEventSyncService
             return ['outcome' => 'unparsable', 'api_calls' => 1, 'events_count' => 0];
         }
 
-        foreach ($events as $event) {
-            MatchEvent::updateOrCreate(
-                [
-                    'match_id'         => $match->id,
-                    'data_source_id'   => $ds->id,
-                    'source_event_key' => $event['source_event_key'],
-                ],
-                $event,
-            );
-        }
+        // Definitive (post-match) fetch: the provider's list REPLACES the stored one. The source key contains the player, so a
+        // scorer correction published during the match arrives as a new key; without this the superseded event stayed and the
+        // goal was counted twice. Live fetches only upsert (the definitive fetch reconciles at the end). One transaction.
+        DB::transaction(function () use ($events, $match, $ds, $markComplete) {
+            foreach ($events as $event) {
+                MatchEvent::updateOrCreate(
+                    [
+                        'match_id'         => $match->id,
+                        'data_source_id'   => $ds->id,
+                        'source_event_key' => $event['source_event_key'],
+                    ],
+                    $event,
+                );
+            }
 
-        if ($markComplete) {
-            $match->update(['events_fetched_at' => now()]);
-        }
+            if ($markComplete) {
+                MatchEvent::where('match_id', $match->id)
+                    ->where('data_source_id', $ds->id)
+                    ->whereNotIn('source_event_key', array_column($events, 'source_event_key'))
+                    ->delete();
+                $match->update(['events_fetched_at' => now()]);
+            }
+        });
 
         return ['outcome' => 'synced', 'api_calls' => 1, 'events_count' => count($events)];
     }

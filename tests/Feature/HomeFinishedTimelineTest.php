@@ -128,6 +128,22 @@ class HomeFinishedTimelineTest extends TestCase
         $this->assertSame(87.5, $t[$et->id]['marks'][0]['pos']);
     }
 
+    public function test_shootout_penalties_are_neither_drawn_nor_counted_and_the_axis_shows_extra_time(): void
+    {
+        $m = $this->match(1, 1, 0, 0);
+        $this->event($m, 'goal', 59, $this->b);
+        $this->event($m, 'goal', 90, $this->a, 'P', '90+7');
+        foreach ([1, 2, 3] as $i) {
+            $this->event($m, 'goal', 120, $i % 2 ? $this->a : $this->b, 'P', '120+' . $i, ['comments' => 'Penalty Shootout']);
+        }
+
+        $t = $this->build($m)[$m->id];
+
+        $this->assertSame('events', $t['mode']);
+        $this->assertSame(120, $t['end']);
+        $this->assertCount(2, $t['marks']);
+    }
+
     public function test_close_goals_of_the_same_side_are_stacked_on_a_second_lane_never_moved_in_time(): void
     {
         $m = $this->match(3, 0, 0, 0);

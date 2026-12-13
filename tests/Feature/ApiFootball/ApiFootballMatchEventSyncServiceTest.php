@@ -662,6 +662,50 @@ class ApiFootballMatchEventSyncServiceTest extends TestCase
     // Helpers
     // -------------------------------------------------------------------------
 
+    // -------------------------------------------------------------------------
+    // Provider scorer correction: the definitive fetch replaces the stored list
+    // -------------------------------------------------------------------------
+
+    public function test_definitive_fetch_replaces_events_superseded_by_a_provider_correction(): void
+    {
+        $match = $this->makeMatch('9890');
+
+        // live: the 79' goal first credited to one player...
+        Http::fake(['*fixtures/events*' => Http::sequence()
+            ->push($this->apiResponse([
+                $this->goalEvent(6, null, self::HOME_API_ID, 'Normal Goal', 1, 'Neuhaus', null, null),
+                $this->goalEvent(79, null, self::AWAY_API_ID, 'Normal Goal', 2, 'Ebnoutalib', null, null),
+            ]), 200)
+            // ...then corrected to another one: the definitive list no longer has the first version
+            ->push($this->apiResponse([
+                $this->goalEvent(6, null, self::HOME_API_ID, 'Normal Goal', 1, 'Neuhaus', null, null),
+                $this->goalEvent(79, null, self::AWAY_API_ID, 'Normal Goal', 3, 'Maluze', null, null),
+            ]), 200),
+        ]);
+
+        $this->service()->syncLiveSingle($match, '9890');
+        $this->assertSame(2, MatchEvent::count());
+
+        $this->service()->syncSingle($match->refresh(), '9890');
+
+        $this->assertSame(['Neuhaus', 'Maluze'], MatchEvent::orderBy('minute')->pluck('player_name')->all(), 'one goal per minute, the corrected scorer only');
+        $this->assertNotNull($match->refresh()->events_fetched_at);
+    }
+
+    public function test_live_fetch_never_removes_stored_events(): void
+    {
+        $match = $this->makeMatch('9891');
+        Http::fake(['*fixtures/events*' => Http::sequence()
+            ->push($this->apiResponse([$this->goalEvent(10, null, self::HOME_API_ID, 'Normal Goal', 1, 'A', null, null)]), 200)
+            ->push($this->apiResponse([$this->goalEvent(20, null, self::AWAY_API_ID, 'Normal Goal', 2, 'B', null, null)]), 200),
+        ]);
+
+        $this->service()->syncLiveSingle($match, '9891');
+        $this->service()->syncLiveSingle($match, '9891');
+
+        $this->assertSame(2, MatchEvent::count(), 'live only adds/updates: the definitive fetch reconciles at the end');
+    }
+
     private function service(): ApiFootballMatchEventSyncService
     {
         return app(ApiFootballMatchEventSyncService::class);
