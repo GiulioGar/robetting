@@ -247,6 +247,8 @@ class HomeMatchCardTest extends TestCase
     {
         $first = $this->match();
         $this->prediction($first);
+        // the baseline holds a finished match too: the finished-only reads (e.g. the timeline events) are constant, not per match
+        $this->match('finished', 'serie-a', 1, 1, self::DAY . ' 09:00:00');
         DB::enableQueryLog();
         $this->html();
         $few = count(DB::getQueryLog());
@@ -260,7 +262,7 @@ class HomeMatchCardTest extends TestCase
         $log = DB::getQueryLog();
         DB::disableQueryLog();
 
-        $this->assertSame($few, count($log), 'same number of queries with 11 matches as with 1');
+        $this->assertSame($few, count($log), 'same number of queries with 12 matches as with 2');
         $this->assertSame([], array_values(array_filter($log, fn ($q) => str_contains($q['query'], 'match_statistics') || str_contains($q['query'], 'match_lineups'))), 'no statistics / feature queries on the home');
     }
 }

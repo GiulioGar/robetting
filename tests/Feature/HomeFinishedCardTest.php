@@ -75,15 +75,28 @@ class HomeFinishedCardTest extends TestCase
         return substr($html, $from, strpos($html, '</a>', $from) - $from);
     }
 
-    private function panel(string $card): array
+    /** GOAL: real outcomes only (1X2 result, both teams to score, Over/Under at the selected threshold). */
+    private function goalPanel(string $card): array
     {
         $this->assertStringContainsString('data-testid="home-final-market"', $card);
-        preg_match('/data-testid="home-final-total">(\d+)</', $card, $t);
-        preg_match('/data-testid="home-final-verdict"[^>]*>([^<]+)</', $card, $v);
-        preg_match('/Casa <b>(\d+)<\/b>/', $card, $h);
-        preg_match('/Ospite <b>(\d+)<\/b>/', $card, $a);
+        $this->assertStringNotContainsString('home-final-total', $card, 'GOAL shows outcomes, not a total');
+        preg_match('/data-testid="home-final-outcome">([^<]+)</', $card, $o);
+        preg_match('/data-testid="home-final-btts">([^<]+)</', $card, $b);
+        preg_match('/<small>U\/O ([\d.]+)<\/small><b data-testid="home-final-verdict"[^>]*>([^<]+)</', $card, $v);
 
-        return ['total' => (int) $t[1], 'verdict' => $v[1], 'home' => (int) $h[1], 'away' => (int) $a[1]];
+        return ['outcome' => $o[1], 'btts' => $b[1], 'verdict' => $v[2] . ' ' . $v[1]];
+    }
+
+    /** Statistical families: total and its home/away split, never an Over/Under verdict. */
+    private function statPanel(string $card): array
+    {
+        $this->assertStringContainsString('data-testid="home-final-market"', $card);
+        $this->assertStringNotContainsString('home-final-verdict', $card, 'no Over/Under on the statistical families');
+        preg_match('/data-testid="home-final-total">(\d+)</', $card, $t);
+        preg_match('/data-testid="home-final-home"[^>]*>(\d+)</', $card, $h);
+        preg_match('/data-testid="home-final-away"[^>]*>(\d+)</', $card, $a);
+
+        return ['total' => (int) $t[1], 'home' => (int) $h[1], 'away' => (int) $a[1]];
     }
 
     public function test_result_block_and_goal_panel_use_the_final_score_and_the_selected_threshold(): void
@@ -95,19 +108,20 @@ class HomeFinishedCardTest extends TestCase
         $this->assertStringContainsString('class="rb-result"', $card);
         $this->assertMatchesRegularExpression('/data-testid="home-score"><span class="rb-result__main"><span>3<\/span><span class="rb-result__sep" aria-hidden="true">–<\/span><span>2<\/span><\/span>/', $card);
         $this->assertStringContainsString('3 - 2', $card, 'screen-reader score');
-        $this->assertSame(['total' => 5, 'verdict' => 'Over 2.5', 'home' => 3, 'away' => 2], $this->panel($card));
-        $this->assertStringContainsString('width: 60.0%', $card);
-        $this->assertStringContainsString('width: 40.0%', $card);
-        $this->assertStringContainsString('Totale goal', $card);
-        $this->assertStringNotContainsString('<small>esito reale</small>', $card, 'redundant label removed');
+        $this->assertSame(['outcome' => '1', 'btts' => 'Sì', 'verdict' => 'Over 2.5'], $this->goalPanel($card));
+        $this->assertStringContainsString('aria-label="Esito 1, entrambe segnano sì, Over 2.5"', $card);
+        $this->assertStringNotContainsString('Totale goal', $card, 'no total / home-away split on GOAL');
+        $this->assertStringNotContainsString('rb-duel', $card);
         $this->assertStringContainsString('Esito reale rispetto alla soglia', $card, 'kept as tooltip');
         $this->assertDoesNotMatchRegularExpression('/vincent|corrett|azzeccat|sbagliat|pronostic/i', $card, 'real outcome, never a winning prediction');
 
         $under = $this->match('serie-a', 'finished', self::DAY . ' 20:45:00', 1, 0);
-        $this->assertSame('Under 2.5', $this->panel($this->card($this->html(), $under))['verdict']);
-        // another threshold changes only the verdict
-        $this->assertSame('Over 3.5', $this->panel($this->card($this->html('soglia=3.5'), $m))['verdict']);
-        $this->assertSame('Over 4.5', $this->panel($this->card($this->html('soglia=4.5'), $m))['verdict']);
+        $this->assertSame(['outcome' => '1', 'btts' => 'No', 'verdict' => 'Under 2.5'], $this->goalPanel($this->card($this->html(), $under)));
+        $away = $this->match('serie-a', 'finished', self::DAY . ' 21:00:00', 0, 2);
+        $this->assertSame(['outcome' => '2', 'btts' => 'No', 'verdict' => 'Under 2.5'], $this->goalPanel($this->card($this->html(), $away)));
+        // another threshold changes only the Over/Under verdict
+        $this->assertSame('Over 3.5', $this->goalPanel($this->card($this->html('soglia=3.5'), $m))['verdict']);
+        $this->assertSame('Over 4.5', $this->goalPanel($this->card($this->html('soglia=4.5'), $m))['verdict']);
     }
 
     public function test_half_time_score_is_shown_small_under_the_result_only_when_both_values_exist(): void
@@ -130,16 +144,14 @@ class HomeFinishedCardTest extends TestCase
         $this->assertStringNotContainsString('home-ht', $this->card($html, $none));
     }
 
-    public function test_both_zero_gives_an_empty_bar_without_division_and_a_real_zero_goal_match_is_valid(): void
+    public function test_a_real_zero_zero_goal_match_is_a_draw_without_both_teams_scoring(): void
     {
         $m = $this->match('serie-a', 'finished', self::DAY . ' 18:00:00', 0, 0);
 
         $card = $this->card($this->html(), $m);
 
-        $this->assertSame(['total' => 0, 'verdict' => 'Under 2.5', 'home' => 0, 'away' => 0], $this->panel($card));
-        $this->assertStringContainsString('class="is-empty"', $card);
-        $this->assertStringNotContainsString('is-home', $card);
-        $this->assertStringNotContainsString('NAN', strtoupper($card));
+        $this->assertSame(['outcome' => 'X', 'btts' => 'No', 'verdict' => 'Under 2.5'], $this->goalPanel($card));
+        $this->assertStringNotContainsString('NaN', $card);
     }
 
     public function test_statistical_markets_show_real_totals_and_an_explicit_zero_is_valid_while_null_is_not_zero(): void
@@ -149,13 +161,19 @@ class HomeFinishedCardTest extends TestCase
         $half = $this->match('serie-a', 'finished', self::DAY . ' 14:00:00');   $this->stat($half, ['home_corners' => 6, 'away_corners' => null, 'home_shots_on_target' => null, 'away_shots_on_target' => 4, 'home_fouls' => 9, 'away_fouls' => null]);
         $none = $this->match('serie-a', 'finished', self::DAY . ' 15:00:00');
 
-        foreach (['corner' => [12, 'Over 9.5', 7, 5], 'sot' => [8, 'Under 8.5', 6, 2], 'falli' => [26, 'Over 24.5', 12, 14]] as $key => [$total, $verdict, $h, $a]) {
+        foreach (['corner' => [12, 7, 5], 'sot' => [8, 6, 2], 'falli' => [26, 12, 14]] as $key => [$total, $h, $a]) {
             $html = $this->html("mercato={$key}");
-            $this->assertSame(['total' => $total, 'verdict' => $verdict, 'home' => $h, 'away' => $a], $this->panel($this->card($html, $over)), $key);
+            $card = $this->card($html, $over);
+            $this->assertSame(['total' => $total, 'home' => $h, 'away' => $a], $this->statPanel($card), $key);
+            $this->assertStringNotContainsString('Over ', $card, "{$key}: no Over/Under on a finished statistical card");
+            $this->assertStringNotContainsString('Under ', $card, "{$key}: no Over/Under on a finished statistical card");
+            $this->assertStringContainsString('width: ' . number_format($h / $total * 100, 1, '.', '') . '%', $card, "{$key}: home share of the bar");
 
             $z = $this->card($html, $zero);   // explicit zeros are real data
-            $this->assertSame(0, $this->panel($z)['total'], "{$key}: explicit 0+0 is valid");
-            $this->assertStringContainsString('class="is-empty"', $z);
+            $this->assertSame(0, $this->statPanel($z)['total'], "{$key}: explicit 0+0 is valid");
+            $this->assertStringContainsString('class="rb-duel is-empty"', $z);
+            $this->assertStringNotContainsString('is-away', $z, 'no division by zero');
+            $this->assertStringNotContainsString('is-home', $z, 'no division by zero');
 
             foreach ([$half, $none] as $m) {  // NULL on a side / no statistic: not available, never a zero
                 $c = $this->card($html, $m);
@@ -184,8 +202,8 @@ class HomeFinishedCardTest extends TestCase
 
         $html = $this->html('mercato=gialli');
 
-        $this->assertSame(['total' => 5, 'verdict' => 'Over 3.5', 'home' => 2, 'away' => 3], $this->panel($this->card($html, $recorded)));
-        $this->assertSame(0, $this->panel($this->card($html, $zeroOk))['total'], 'a recorded 0-0 is a real value');
+        $this->assertSame(['total' => 5, 'home' => 2, 'away' => 3], $this->statPanel($this->card($html, $recorded)));
+        $this->assertSame(0, $this->statPanel($this->card($html, $zeroOk))['total'], 'a recorded 0-0 is a real value');
         foreach ([$disputed, $missing, $inferred] as $m) {
             $c = $this->card($html, $m);
             $this->assertStringContainsString('data-testid="home-final-na"', $c, "match {$m->id}");
@@ -222,8 +240,8 @@ class HomeFinishedCardTest extends TestCase
         $goal = $this->card($this->html(), $nat);
         $corner = $this->card($this->html('mercato=corner'), $nat);
 
-        $this->assertSame(['total' => 4, 'verdict' => 'Over 2.5', 'home' => 2, 'away' => 2], $this->panel($goal));
-        $this->assertSame(['total' => 12, 'verdict' => 'Over 9.5', 'home' => 3, 'away' => 9], $this->panel($corner));
+        $this->assertSame(['outcome' => 'X', 'btts' => 'Sì', 'verdict' => 'Over 2.5'], $this->goalPanel($goal));
+        $this->assertSame(['total' => 12, 'home' => 3, 'away' => 9], $this->statPanel($corner));
         $this->assertStringNotContainsString('Previsione non disponibile', $corner);
         $this->assertStringNotContainsString('Analisi partita', $corner);
     }
@@ -287,7 +305,7 @@ class HomeFinishedCardTest extends TestCase
         }
     }
 
-    public function test_team_names_are_never_broken_inside_a_word_and_the_score_shares_the_teams_grid(): void
+    public function test_team_names_never_wrap_and_teams_stay_stacked_with_their_scores(): void
     {
         $long = Team::create(['name' => 'Borussia Mönchengladbach', 'country_id' => $this->country->id]);
         $m = $this->match('bundesliga', 'live', self::DAY . ' 18:00:00', null, null, $long, $this->b);
@@ -296,25 +314,31 @@ class HomeFinishedCardTest extends TestCase
         $html = $this->html();
         $card = $this->card($html, $m);
 
-        $this->assertStringContainsString('<span class="n">Borussia Mönchengladbach</span>', $card, 'the name is rendered whole');
+        // whole name in the markup and in the title, so an ellipsis never hides it
+        $this->assertStringContainsString('<span class="n" title="Borussia Mönchengladbach">Borussia Mönchengladbach</span>', $card);
         $this->assertStringNotContainsString('<wbr', $card);
-        $this->assertStringContainsString('overflow-wrap: break-word', $html);
-        $this->assertStringNotContainsString('overflow-wrap: anywhere', $html, 'no arbitrary mid-word breaks');
-        // each score cell follows ITS team inside the single match grid (team, score, team, score): rows stay aligned when a name wraps
+        $this->assertStringContainsString('.rb-row__team span.n { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;', $html, 'a team name never wraps');
+        // teams stay one under the other at every width: each score cell follows ITS team inside the single match grid (team, score, team, score)
+        $this->assertStringNotContainsString('.rb-row__match { display: flex;', $html, 'no one-line match layout');
         $this->assertMatchesRegularExpression('/class="rb-row__match">\s*<div class="rb-row__team">.*?<\/div>\s*<div class="rb-row__sc is-live"[^>]*>1<\/div>\s*<div class="rb-row__team">.*?<\/div>\s*<div class="rb-row__sc is-live"[^>]*>0<\/div>/s', $card);
     }
 
-    public function test_on_phones_the_real_total_wraps_by_content_with_split_and_bar_kept_together(): void
+    public function test_finished_cards_use_compact_outcome_and_total_blocks_on_a_fixed_teams_column(): void
     {
         $m = $this->match('serie-a', 'finished', self::DAY . ' 18:00:00', 3, 2);
+        $this->stat($m, ['home_corners' => 6, 'away_corners' => 4]);
 
-        $html = $this->html();
-        $card = $this->card($html, $m);
+        $goal = $this->html();
+        $this->assertMatchesRegularExpression('/class="rb-out"[^>]*>\s*<div class="rb-out__x12">.*?home-final-outcome.*?<div class="rb-out__goal">.*?home-final-btts.*?home-final-verdict/s', $this->card($goal, $m));
+        $this->assertStringNotContainsString('rb-stat', $goal, 'the old total box is gone');
 
-        // split and bar share one wrapper, after the verdict, so on phones they move together under the total when the line is short
-        $this->assertMatchesRegularExpression('/data-testid="home-final-verdict"[^>]*>Over 2\.5<\/span><\/div>\s*<div class="rb-stat__dist">\s*<div class="rb-stat__split">.*?<\/div>\s*<div class="rb-stat__bar"/s', $card);
-        $this->assertStringContainsString('.rb-row--finished .rb-stat { display: flex; flex-wrap: wrap;', $html);
-        $this->assertStringContainsString('.rb-row--finished .rb-stat__dist { flex: 1 1 6.5rem; }', $html);
-        $this->assertStringContainsString('.rb-stat__dist { display: grid; gap: .2rem; min-width: 0; }', $html, 'desktop keeps split above bar with the old spacing');
+        $corner = $this->card($this->html('mercato=corner'), $m);
+        // head-to-head: home value (leading, bold), home bar, centre badge with icon + total, away bar, away value
+        $this->assertMatchesRegularExpression('/<b class="rb-duel__n is-lead" data-testid="home-final-home" title="Casa">6<\/b>\s*<span class="rb-duel__track rb-duel__track--home" aria-hidden="true"><i class="is-home" style="width: 60.0%"><\/i><\/span>\s*<span class="rb-duel__total" title="Totale corner"><svg[^>]*>.*?<\/svg><b data-testid="home-final-total">10<\/b><\/span>\s*<span class="rb-duel__track rb-duel__track--away" aria-hidden="true"><i class="is-away" style="width: 40.0%"><\/i><\/span>\s*<b class="rb-duel__n" data-testid="home-final-away" title="Ospite">4<\/b>/s', $corner);
+        $this->assertStringContainsString('@media (prefers-reduced-motion: no-preference) { .rb-duel__track i { animation:', $this->html('mercato=corner'), 'the grow animation respects reduced motion');
+
+        // desktop/tablet: fixed teams column, market columns fill the rest (shared header on the same grid)
+        $this->assertStringContainsString('.rb-row { grid-template-columns: 4rem var(--rb-teams) minmax(0, 1fr) 1rem; }', $goal);
+        $this->assertStringContainsString('.rb-cols__mk { grid-column: 3; display: flex; gap: var(--rb-mgap); min-width: 0; }', $goal);
     }
 }

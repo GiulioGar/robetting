@@ -24,6 +24,7 @@ use App\Services\Analytics\TeamStrengthComparisonCalculator;
 use App\Services\Analytics\TeamTimeDecayedPerformanceCalculator;
 use App\Models\Prediction;
 use App\Services\Matches\HomeFinishedMarketResolver;
+use App\Services\Matches\HomeFinishedTimeline;
 use App\Services\Matches\MatchMarketOddsBuilder;
 use App\Services\Odds\HomeOddsObservatory;
 use App\Services\Odds\HomeValueComparison;
@@ -142,6 +143,8 @@ class MatchController extends Controller
         $valueComparison = app(HomeValueComparison::class)->build($predictive, $predictions, $market['family'] === null ? $marketData : null, $market['family'] === null ? $market['line'] : null);
         // Real totals of the selected market for the finished matches (any competition, with or without a prediction): batched, no feature builder.
         $finishedMarket = app(HomeFinishedMarketResolver::class)->resolve($matches, $market);
+        // Goal / red-card timeline between result and statistics (one events query; only when the events reproduce the final score).
+        $finishedTimeline = app(HomeFinishedTimeline::class)->build($matches);
 
         // Homepage order: 1) UEFA club competitions, 2) top-5 leagues, 3) everything else (alphabetical).
         $competitionOrder = self::COMPETITION_ORDER;
@@ -180,6 +183,7 @@ class MatchController extends Controller
             'market' => $market,
             'marketData' => $marketData,
             'finishedMarket' => $finishedMarket,
+            'finishedTimeline' => $finishedTimeline,
             'valueComparison' => $valueComparison,
             'prevDate'   => $date->copy()->subDay()->format('Y-m-d'),
             'nextDate'   => $date->copy()->addDay()->format('Y-m-d'),

@@ -273,7 +273,7 @@ body.rb-portal {
     justify-content: center;
     gap: .1rem;
     height: 100%;
-    padding: .55rem .15rem;
+    padding: .3rem .15rem;
     border: 1px solid var(--rbp-border);
     border-radius: 10px;
     background: var(--rbp-surface);
@@ -283,9 +283,9 @@ body.rb-portal {
     transition: background-color .15s ease, border-color .15s ease;
 }
 .rb-cal__day:hover { border-color: var(--rbp-green-stat); background: #f2f8f5; color: var(--rbp-text); }
-.rb-cal__dow { font-size: .72rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--rbp-muted); }
-.rb-cal__num { font-size: 1.3rem; font-weight: 700; }
-.rb-cal__mon { font-size: .72rem; text-transform: lowercase; color: var(--rbp-muted); }
+.rb-cal__dow { font-size: .62rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--rbp-muted); }
+.rb-cal__num { font-size: 1.05rem; font-weight: 700; }
+.rb-cal__mon { font-size: .62rem; text-transform: lowercase; color: var(--rbp-muted); }
 .rb-cal__day.is-today:not(.is-selected) { border-color: var(--rbp-green-stat); }
 .rb-cal__day.is-today:not(.is-selected) .rb-cal__dow { color: var(--rbp-green-stat); }
 .rb-cal__day.is-selected,
