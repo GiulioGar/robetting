@@ -28,7 +28,7 @@ class HomeMarketSelectorStickyTest extends TestCase
 
         $this->assertStringContainsString('grid-template-columns: repeat(6, minmax(0, 1fr))', $html);   // all six thresholds in one row
         $this->assertStringContainsString('.rb-mk__title { position: absolute;', $html);                  // heading kept for assistive tech
-        $this->assertSame(5, substr_count($html, 'data-line-option='));
+        $this->assertSame(6, substr_count($html, 'data-line-option='));   // GOAL: five Over/Under lines + G/G
     }
 
     public function test_scroll_script_is_plain_and_does_not_touch_urls_or_history(): void

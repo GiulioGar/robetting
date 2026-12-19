@@ -463,6 +463,73 @@ class HomeValueComparisonTest extends TestCase
         $this->assertSame(3, substr_count($this->card($this->html(['mercato' => 'corner']), $m), 'data-testid="home-quote"'));      // corner: no bookmaker quotes exist
     }
 
+    /** BTTS observation as the GOAL odds sync stores it: NULL line, yes/no selections. */
+    private function btts(FootballMatch $m, int $bm, float $yes = 1.70, float $no = 2.10, bool $complete = true): void
+    {
+        $obs = (string) Str::uuid();
+        foreach (['yes' => $yes, 'no' => $no] as $sel => $odd) {
+            if (! $complete && $sel === 'no') {
+                continue;
+            }
+            GoalOddsSnapshot::create([
+                'match_id' => $m->id, 'data_source_id' => $this->ds->id, 'observation_id' => $obs, 'bookmaker_id' => $bm, 'bookmaker_name' => 'BM' . $bm, 'bet_id' => 8, 'bet_name' => 'Both Teams Score',
+                'market' => 'btts', 'selection' => $sel, 'line' => null, 'provider_label' => ucfirst($sel), 'odd' => $odd,
+                'provider_updated_at' => Carbon::now()->subMinutes(90), 'fetched_at' => Carbon::now()->subMinutes(30), 'kickoff_at' => $m->kickoff_at,
+            ]);
+        }
+    }
+
+    public function test_btts_compares_the_model_yes_no_with_the_btts_quotes_only(): void
+    {
+        $m = $this->match();
+        $p = $this->prediction($m);
+        for ($i = 1; $i <= 5; $i++) {
+            $this->btts($m, $i, 1.70, 2.10);
+            $this->ou($m, $i, 2.5, 1.10, 9.00);   // Over/Under quotes of the same match must never leak into G/G
+        }
+        $m->load('competition');
+        $r = app(HomeValueComparison::class)->build(new Collection([$m]), new Collection([$m->id => $p]), [$m->id => ['yes' => 0.62, 'no' => 0.38]], 2.5, null, true)[$m->id]['ou'];
+
+        $this->assertNull($r['line']);
+        $this->assertSame(['yes', 'no', 'line'], array_keys($r));
+        $this->assertEqualsWithDelta(1.70, $r['yes']['mean_odd'], 1e-9);
+        $this->assertEqualsWithDelta(0.62 * 1.70 - 1, $r['yes']['ev'], 1e-9);   // +5.4%
+        $this->assertTrue($r['yes']['value']);
+        $this->assertEqualsWithDelta(0.38 * 2.10 - 1, $r['no']['ev'], 1e-9);     // -20.2%
+        $this->assertFalse($r['no']['value']);
+        $this->assertSame(5, $r['yes']['bookmakers']);
+    }
+
+    public function test_btts_needs_five_complete_observations(): void
+    {
+        $m = $this->match();
+        $p = $this->prediction($m);
+        for ($i = 1; $i <= 4; $i++) {
+            $this->btts($m, $i);
+        }
+        $this->btts($m, 5, complete: false);
+        $m->load('competition');
+
+        $r = app(HomeValueComparison::class)->build(new Collection([$m]), new Collection([$m->id => $p]), [$m->id => ['yes' => 0.6, 'no' => 0.4]], 2.5, null, true);
+        $this->assertNull($r[$m->id]['ou'] ?? null);
+    }
+
+    public function test_the_home_shows_gg_ng_mean_odds_when_g_g_is_selected(): void
+    {
+        $m = $this->match();
+        $this->prediction($m);
+        $this->fiveBookmakers($m);
+        for ($i = 1; $i <= 5; $i++) {
+            $this->btts($m, $i, 1.70, 2.10);
+        }
+        $card = $this->card($this->html(['soglia' => 'gg']), $m);
+
+        $this->assertSame(5, substr_count($card, 'data-testid="home-quote"'));   // 1, X, 2, GG, NG
+        $this->assertStringContainsString('<b data-testid="home-quote-odd">1.70</b>', $card);
+        $this->assertStringContainsString('<strong>Goal/No goal · Goal (entrambe segnano)</strong>', $card);
+        $this->assertSame(3, substr_count($this->card($this->html(), $m), 'data-testid="home-quote"'));   // 2.5: no Over/Under quotes, 1X2 only
+    }
+
     public function test_the_home_adds_exactly_two_queries_when_the_comparison_is_enabled(): void
     {
         for ($i = 0; $i < 4; $i++) {

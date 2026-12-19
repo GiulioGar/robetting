@@ -39,10 +39,11 @@ final class HomeValueComparison
     /**
      * @param  Collection<int, FootballMatch>  $matches     the day's matches (competition loaded)
      * @param  Collection<int, Prediction>     $predictions stored public_latest rows keyed by match id (already pre-match filtered)
-     * @param  array<int, array{over: float, under: float}>|null  $overUnder  GOAL Over/Under probabilities per match for $line (null = not shown)
+     * @param  array<int, array{over: float, under: float}|array{yes: float, no: float}>|null  $overUnder  GOAL probabilities per match (null = not shown):
+     *         Over/Under for $line, or with $btts both teams to score (yes/no, compared with the BTTS quotes; the `ou` entry then has line null)
      * @return array<int, array{x12: ?array<string, array<string, mixed>>, ou: ?array<string, mixed>}>  match id => comparison (matches without any are absent)
      */
-    public function build(Collection $matches, Collection $predictions, ?array $overUnder = null, ?float $line = null, ?CarbonInterface $now = null): array
+    public function build(Collection $matches, Collection $predictions, ?array $overUnder = null, ?float $line = null, ?CarbonInterface $now = null, bool $btts = false): array
     {
         if (! config('value-comparison.enabled')) {
             return [];
@@ -62,7 +63,13 @@ final class HomeValueComparison
         $ids = $eligible->pluck('id')->map(fn ($i) => (int) $i)->all();
         $kickoff = $eligible->mapWithKeys(fn (FootballMatch $m) => [(int) $m->id => $m->kickoff_at->copy()->utc()->format('Y-m-d H:i:s')]);
         $oneX2 = $this->oneX2Quotes($ids, $kickoff->all(), $now);
-        $ou = ($overUnder !== null && $line !== null) ? $this->overUnderQuotes($ids, $kickoff->all(), $line, $now) : [];
+        $sides = $btts ? ['yes', 'no'] : ['over', 'under'];
+        $ou = match (true) {
+            $overUnder === null => [],
+            $btts => $this->twoWayQuotes($ids, $kickoff->all(), 'btts', null, $sides, $now),
+            $line !== null => $this->twoWayQuotes($ids, $kickoff->all(), 'total_goals', $line, $sides, $now),
+            default => [],
+        };
 
         $out = [];
         foreach ($eligible as $m) {
@@ -75,9 +82,9 @@ final class HomeValueComparison
             }
             $ouCmp = null;
             if (isset($ou[$id], $overUnder[$id])) {
-                $ouCmp = $this->compare(['over' => $overUnder[$id]['over'], 'under' => $overUnder[$id]['under']], $ou[$id]);
+                $ouCmp = $this->compare([$sides[0] => $overUnder[$id][$sides[0]] ?? null, $sides[1] => $overUnder[$id][$sides[1]] ?? null], $ou[$id]);
                 if ($ouCmp !== null) {
-                    $ouCmp['line'] = $line;
+                    $ouCmp['line'] = $btts ? null : $line;
                 }
             }
             if ($x12 !== null || $ouCmp !== null) {
@@ -164,22 +171,26 @@ final class HomeValueComparison
     }
 
     /**
-     * Over/Under of ONE total line (same market, same line, one observation per bookmaker with exactly one Over and one Under).
+     * Two-way GOAL quotes of ONE market/line: Over/Under of a total line, or BTTS yes/no ($line null: stored with a NULL line in the snapshots
+     * and line 0 in odds_quote_verifications). One observation per bookmaker with exactly one quote per side.
      *
      * @param  list<int>  $ids
      * @param  array<int, string>  $kickoff
-     * @return array<int, list<array{over: string, under: string}>>
+     * @param  array{0: string, 1: string}  $sides
+     * @return array<int, list<array<string, string>>>
      */
-    private function overUnderQuotes(array $ids, array $kickoff, float $line, CarbonInterface $now): array
+    private function twoWayQuotes(array $ids, array $kickoff, string $market, ?float $line, array $sides, CarbonInterface $now): array
     {
         $latestObservations = DB::table('goal_odds_snapshots')->select('observation_id')->whereIn('id',
             DB::table('goal_odds_snapshots')->selectRaw('MAX(id)')
                 ->whereIn('match_id', $ids)
-                ->where('market', 'total_goals')->where('line', $line)->groupBy('match_id', 'bookmaker_id'));
+                ->where('market', $market)
+                ->when($line === null, fn ($q) => $q->whereNull('line'), fn ($q) => $q->where('line', $line))
+                ->groupBy('match_id', 'bookmaker_id'));
 
         $rows = DB::table('goal_odds_snapshots as o')
-            ->leftJoin('odds_quote_verifications as v', function ($j) use ($line) {
-                $j->on('v.match_id', '=', 'o.match_id')->on('v.bookmaker_id', '=', 'o.bookmaker_id')->where('v.market', 'total_goals')->where('v.line', $line);
+            ->leftJoin('odds_quote_verifications as v', function ($j) use ($market, $line) {
+                $j->on('v.match_id', '=', 'o.match_id')->on('v.bookmaker_id', '=', 'o.bookmaker_id')->where('v.market', $market)->where('v.line', $line ?? 0);
             })
             ->whereIn('o.observation_id', $latestObservations)
             ->get(['o.id', 'o.match_id', 'o.bookmaker_id', 'o.observation_id', 'o.selection', 'o.odd', 'o.provider_updated_at', 'o.fetched_at', 'o.kickoff_at',
@@ -188,8 +199,8 @@ final class HomeValueComparison
         $out = [];
         foreach ($rows->groupBy('observation_id') as $observationId => $obs) {
             $first = $obs->first();
-            $over = $obs->where('selection', 'over');
-            $under = $obs->where('selection', 'under');
+            $over = $obs->where('selection', $sides[0]);
+            $under = $obs->where('selection', $sides[1]);
             $sameOrigin = $obs->every(fn ($r) => $r->match_id === $first->match_id && $r->bookmaker_id === $first->bookmaker_id
                 && $r->fetched_at === $first->fetched_at && $r->kickoff_at === $first->kickoff_at);
             if ($obs->count() !== 2 || $over->count() !== 1 || $under->count() !== 1 || ! $sameOrigin) {
@@ -198,7 +209,7 @@ final class HomeValueComparison
             if ($this->rules->assessVerified($first, (string) $observationId, $kickoff[$first->match_id] ?? null, [$over->first()->odd, $under->first()->odd], $now) === false) {
                 continue;
             }
-            $out[(int) $first->match_id][(int) $first->bookmaker_id] = ['over' => $this->odd($over->first()->odd), 'under' => $this->odd($under->first()->odd)];
+            $out[(int) $first->match_id][(int) $first->bookmaker_id] = [$sides[0] => $this->odd($over->first()->odd), $sides[1] => $this->odd($under->first()->odd)];
         }
 
         return array_map('array_values', $out);

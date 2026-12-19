@@ -136,11 +136,11 @@ class MatchController extends Controller
         // Selected market (validated GET parameters, safe fallback) and its Over/Under per match: GOAL = arithmetic on the lambdas of the stored
         // row; the statistical families = ONE aggregated read of match_stat_previews. No feature builder, no per-match query.
         $market = $this->resolveMarket($request);
-        $marketData = $market['family'] === null
-            ? $this->goalOverUnder($predictions, $market['line'])
-            : $this->statMarketOverUnder($predictive, $market['family'], $market['line']);
-        // Experimental "Quota media + VALUE" (flag): scheduled, not-yet-started matches only; GOAL Over/Under only when GOAL is the selected market.
-        $valueComparison = app(HomeValueComparison::class)->build($predictive, $predictions, $market['family'] === null ? $marketData : null, $market['family'] === null ? $market['line'] : null);
+        $marketData = $market['family'] !== null
+            ? $this->statMarketOverUnder($predictive, $market['family'], $market['line'])
+            : ($market['btts'] ? $this->goalBtts($predictions) : $this->goalOverUnder($predictions, $market['line']));
+        // Experimental "Quota media + VALUE" (flag): scheduled, not-yet-started matches only; GOAL Over/Under (or G/G) only when GOAL is the selected market.
+        $valueComparison = app(HomeValueComparison::class)->build($predictive, $predictions, $market['family'] === null ? $marketData : null, $market['family'] === null ? $market['line'] : null, null, $market['btts']);
         // Real totals of the selected market for the finished matches (any competition, with or without a prediction): batched, no feature builder.
         $finishedMarket = app(HomeFinishedMarketResolver::class)->resolve($matches, $market);
         // Goal / red-card timeline between result and statistics (one events query; only when the events reproduce the final score).
@@ -201,13 +201,16 @@ class MatchController extends Controller
         'gialli' => ['label' => 'Cartellini gialli', 'short' => 'Gialli',      'family' => 'yellows'],
     ];
     private const GOAL_DEFAULT_LINE = 2.5;
+    /** ?soglia value of the GOAL "G/G" option (both teams to score), offered after the Over/Under lines. */
+    public const BTTS_OPTION = 'gg';
     /** A preview whose teams have fewer valid matches than this in the last-10 window is flagged "storico limitato". */
     private const LIMITED_HISTORY_N10 = 5;
 
     /**
      * Validated ?mercato / ?soglia (anything unknown or unsupported falls back to GOAL / the market default line).
+     * GOAL also accepts ?soglia=gg (both teams to score): `btts` is then true and `line` stays the default line (the finished cards' U/O).
      *
-     * @return array{key: string, label: string, short: string, family: ?string, line: float, default_line: float, lines: list<float>, options: array<string, array{label: string, default_line: float}>}
+     * @return array{key: string, label: string, short: string, family: ?string, btts: bool, line: float, default_line: float, lines: list<float>, options: array<string, array{label: string, default_line: float}>}
      */
     private function resolveMarket(Request $request): array
     {
@@ -219,14 +222,15 @@ class MatchController extends Controller
             : array_map('floatval', (array) config('stat-previews.lines.' . $def['family'], []));
         $default = $def['family'] === null ? self::GOAL_DEFAULT_LINE : (MatchStatPreviewService::mainLine($def['family']) ?? ($lines[0] ?? self::GOAL_DEFAULT_LINE));
         $raw = $request->query('soglia');
-        $line = is_string($raw) && is_numeric($raw) && in_array((float) $raw, $lines, true) ? (float) $raw : $default;
+        $btts = $def['family'] === null && $raw === self::BTTS_OPTION;
+        $line = ! $btts && is_string($raw) && is_numeric($raw) && in_array((float) $raw, $lines, true) ? (float) $raw : $default;
 
         $options = [];
         foreach (self::MARKETS as $k => $o) {
             $options[$k] = ['label' => $o['label'], 'default_line' => $o['family'] === null ? self::GOAL_DEFAULT_LINE : (MatchStatPreviewService::mainLine($o['family']) ?? 0.0)];
         }
 
-        return ['key' => $key, 'label' => $def['label'], 'short' => $def['short'], 'family' => $def['family'], 'line' => $line, 'default_line' => $default, 'lines' => $lines, 'options' => $options];
+        return ['key' => $key, 'label' => $def['label'], 'short' => $def['short'], 'family' => $def['family'], 'btts' => $btts, 'line' => $line, 'default_line' => $default, 'lines' => $lines, 'options' => $options];
     }
 
     /**
@@ -287,6 +291,32 @@ class MatchController extends Controller
             if ($line !== null) {
                 $out[(int) $matchId] = ['over' => (float) $line['over'], 'under' => (float) $line['under']];
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * GOAL "both teams to score" per match id from the persisted Candidate47 row: same model conditions as goalOverUnder() (no DB, no feature builder).
+     *
+     * @param  Collection<int, Prediction>  $predictions  keyed by match_id
+     * @return array<int, array{yes: float, no: float}>
+     */
+    private function goalBtts(Collection $predictions): array
+    {
+        $out = [];
+        foreach ($predictions as $matchId => $p) {
+            if ($p->model_key !== PublicMatchPredictionService::MODEL_CANDIDATE_V2 || $p->lambda3 === null) {
+                continue;
+            }
+            $lh = (float) $p->lambda_home;
+            $la = (float) $p->lambda_away;
+            try {
+                $btts = GoalMarketProbabilityCalculator::calculate($lh, $la, GoalMarketProbabilityCalculator::effectiveLambda3($lh, $la, (float) $p->lambda3))['btts'];
+            } catch (\InvalidArgumentException) {
+                continue;
+            }
+            $out[(int) $matchId] = ['yes' => (float) $btts['yes'], 'no' => (float) $btts['no']];
         }
 
         return $out;

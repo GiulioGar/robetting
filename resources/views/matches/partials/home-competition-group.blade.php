@@ -1,6 +1,13 @@
 {{-- Competition card of the home (UI phase 5.4, Concept E "Football Intelligence"). Presentation only. Expects $comp, $dayMatches, $competitionName and the page helpers ($logo, $pct, $statusLabel, $liveLabel, $logoIds, $predictions, $market, $marketData, $finishedMarket). --}}
 @php
     $mktLine = number_format($market['line'], 1, '.', '');
+    // Predictive market heading and its two outcomes: GOAL G/G (both teams to score) or Over/Under at the selected line.
+    $mktBtts = $market['btts'] ?? false;
+    $mktHead = $mktBtts ? 'G/G' : $market['short'] . ' ' . $mktLine;
+    $mktSides = $mktBtts
+        ? [['yes', 'GG', 'Goal (entrambe segnano)'], ['no', 'NG', 'No goal']]
+        : [['over', 'Over', 'Over ' . $mktLine], ['under', 'Under', 'Under ' . $mktLine]];
+    $mktQuoteLabel = $mktBtts ? 'Goal/No goal' : 'Over/Under';
     $uefaExtended = \App\Services\Prediction\StatFamilyScope::resolve($comp->slug) === \App\Services\Prediction\StatFamilyScope::UEFA_EXTENDED;
     $totalLabels = ['goal' => 'goal', 'corner' => 'corner', 'sot' => 'tiri in porta', 'falli' => 'falli', 'gialli' => 'cartellini gialli'];
     $totalLabel = $totalLabels[$market['key']] ?? $market['label'];
@@ -50,7 +57,7 @@
         $tl = $isFinished ? (($finishedTimeline ?? [])[$match->id] ?? null) : null;
     @endphp
     @if($match->id === $headerBeforeId)
-    <div class="rb-cols" data-testid="home-cols"><span class="rb-cols__mk"><span class="rb-cols__x12" aria-hidden="true"><span class="rb-cols__label">Probabilità 1X2{!! $anyX2 ? ' <small>· quota media</small>' : '' !!}</span>@if($uefaExtended)<span class="rb-cols__flags" data-testid="home-cols-flags-x12"><span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione">Sperimentale</span></span>@endif</span><span class="rb-cols__market" aria-hidden="true"><span class="rb-cols__label">{{ $market['short'] }} {{ $mktLine }}{!! $anyOu ? ' <small>· quota media</small>' : '' !!}</span>@if($commonExp)<span class="rb-cols__flags" data-testid="home-cols-flags"><span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello sperimentale: stima statistica a solo scopo informativo, non una raccomandazione.">Sperimentale</span>@if($commonOos)<span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione.">Fuori campione</span>@endif</span>@endif</span></span></div>
+    <div class="rb-cols" data-testid="home-cols"><span class="rb-cols__mk"><span class="rb-cols__x12" aria-hidden="true"><span class="rb-cols__label">Probabilità 1X2{!! $anyX2 ? ' <small>· quota media</small>' : '' !!}</span>@if($uefaExtended)<span class="rb-cols__flags" data-testid="home-cols-flags-x12"><span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione">Sperimentale</span></span>@endif</span><span class="rb-cols__market" aria-hidden="true"><span class="rb-cols__label">{{ $mktHead }}{!! $anyOu ? ' <small>· quota media</small>' : '' !!}</span>@if($commonExp)<span class="rb-cols__flags" data-testid="home-cols-flags"><span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello sperimentale: stima statistica a solo scopo informativo, non una raccomandazione.">Sperimentale</span>@if($commonOos)<span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione.">Fuori campione</span>@endif</span>@endif</span></span></div>
     @endif
     <a href="{{ route('matches.show', $match) }}" target="_blank" rel="noopener noreferrer" class="rb-row {{ $isFinished ? 'rb-row--finished' : '' }}{{ $vc !== null ? ' rb-row--cmp' : '' }}" data-testid="home-match" data-status="{{ $match->status }}">
         <div class="rb-row__when">
@@ -139,21 +146,26 @@
             @endif
             @if($goal !== null)
             @php $goalOos = ($goal['scope'] ?? 'core') === 'uefa_extended'; @endphp
-            <div class="rb-panel rb-panel--market{{ $vco !== null ? ' rb-panel--cmp' : '' }}" data-testid="home-market" data-market="{{ $market['key'] }}" role="group" aria-label="Probabilità {{ $market['label'] }}: Over {{ $mktLine }} {{ $pct($goal['over'] * 100) }}, Under {{ $mktLine }} {{ $pct($goal['under'] * 100) }}">
+            <div class="rb-panel rb-panel--market{{ $vco !== null ? ' rb-panel--cmp' : '' }}" data-testid="home-market" data-market="{{ $market['key'] }}" role="group" aria-label="Probabilità {{ $mktBtts ? 'Goal/No goal' : $market['label'] }}: {{ $mktSides[0][2] }} {{ $pct($goal[$mktSides[0][0]] * 100) }}, {{ $mktSides[1][2] }} {{ $pct($goal[$mktSides[1][0]] * 100) }}">
                 @if($market['family'] !== null)
                 {{-- Experimental / out-of-sample common to the whole competition are in the shared header on wide layouts (rb-flag--common is shown again on phones); a limited history is always shown on the card. --}}
                 <div class="rb-panel__flags" data-testid="home-market-flags"><span class="rb-mkt__tag rb-mkt__tag--exp rb-flag--common" title="Modello sperimentale: stima statistica a solo scopo informativo, non una raccomandazione.">Sperimentale</span>@if($goalOos)<span class="rb-mkt__tag rb-mkt__tag--exp {{ $commonOos ? 'rb-flag--common' : '' }}" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione.">Fuori campione</span>@endif @if($goal['limited'] ?? false)<span class="rb-mkt__tag rb-mkt__tag--limited" data-testid="home-limited" title="Meno di 5 partite con dati validi nelle ultime 10 per almeno una delle due squadre.">Storico limitato</span>@endif</div>
                 @endif
-                <div class="rb-panel__head"><span class="rb-panel__label">{{ $market['short'] }} {{ $mktLine }}</span>@unless($isScheduled)<span class="rb-mkt__tag">Pre-match</span>@endunless</div>
-                @php $overTop = $goal['over'] >= $goal['under']; @endphp
+                <div class="rb-panel__head"><span class="rb-panel__label">{{ $mktHead }}</span>@unless($isScheduled)<span class="rb-mkt__tag">Pre-match</span>@endunless</div>
+                @php
+                    [$sideA, $sideB] = [$mktSides[0][0], $mktSides[1][0]];
+                    $overTop = $goal[$sideA] >= $goal[$sideB];
+                @endphp
                 <div class="rb-panel__duo">
-                    <span class="rb-opt {{ $overTop ? 'rb-opt--top' : '' }}{{ ($vco['over']['value'] ?? false) ? ' rb-opt--value' : '' }}"><span class="rb-opt__l">Over</span><span class="rb-opt__v">{{ $pct($goal['over'] * 100) }}</span>@if($vco !== null)<span class="rb-cell__bar" aria-hidden="true"><i style="width: {{ $bar($goal['over']) }}%"></i></span>@include('matches.partials.home-quote-line', ['s' => $vco['over'], 'label' => 'Over ' . $mktLine, 'marketLabel' => 'Over/Under'])@endif</span>
-                    <span class="rb-opt {{ $overTop ? '' : 'rb-opt--top' }}{{ ($vco['under']['value'] ?? false) ? ' rb-opt--value' : '' }}"><span class="rb-opt__l">Under</span><span class="rb-opt__v">{{ $pct($goal['under'] * 100) }}</span>@if($vco !== null)<span class="rb-cell__bar" aria-hidden="true"><i style="width: {{ $bar($goal['under']) }}%"></i></span>@include('matches.partials.home-quote-line', ['s' => $vco['under'], 'label' => 'Under ' . $mktLine, 'marketLabel' => 'Over/Under'])@endif</span>
+                    @foreach($mktSides as $si => [$sKey, $sLabel, $sLong])
+                    @php $sTop = $si === 0 ? $overTop : ! $overTop; @endphp
+                    <span class="rb-opt {{ $sTop ? 'rb-opt--top' : '' }}{{ ($vco[$sKey]['value'] ?? false) ? ' rb-opt--value' : '' }}"><span class="rb-opt__l">{{ $sLabel }}</span><span class="rb-opt__v">{{ $pct($goal[$sKey] * 100) }}</span>@if(isset($vco[$sKey]))<span class="rb-cell__bar" aria-hidden="true"><i style="width: {{ $bar($goal[$sKey]) }}%"></i></span>@include('matches.partials.home-quote-line', ['s' => $vco[$sKey], 'label' => $sLong, 'marketLabel' => $mktQuoteLabel])@endif</span>
+                    @endforeach
                 </div>
-                <div class="rb-panel__bar" aria-hidden="true"><i class="{{ $overTop ? 'is-top' : '' }}" style="width: {{ $bar($goal['over']) }}%"></i><i class="{{ $overTop ? '' : 'is-top' }}" style="width: {{ $bar($goal['under']) }}%"></i></div>
+                <div class="rb-panel__bar" aria-hidden="true"><i class="{{ $overTop ? 'is-top' : '' }}" style="width: {{ $bar($goal[$sideA]) }}%"></i><i class="{{ $overTop ? '' : 'is-top' }}" style="width: {{ $bar($goal[$sideB]) }}%"></i></div>
             </div>
             @else
-            <div class="rb-panel rb-panel--market rb-panel--na" data-testid="home-market-na" data-market="{{ $market['key'] }}"><div class="rb-panel__head"><span class="rb-panel__label">{{ $market['short'] }} {{ $mktLine }}</span></div><div class="rb-panel__nd">non disponibile</div></div>
+            <div class="rb-panel rb-panel--market rb-panel--na" data-testid="home-market-na" data-market="{{ $market['key'] }}"><div class="rb-panel__head"><span class="rb-panel__label">{{ $mktHead }}</span></div><div class="rb-panel__nd">non disponibile</div></div>
             @endif
             @elseif($showMarkets)
             <div class="rb-row__na" data-testid="home-probs-na"><strong>Analisi partita</strong><small>Previsione non disponibile</small></div>

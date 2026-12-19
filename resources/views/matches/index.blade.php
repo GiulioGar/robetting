@@ -43,8 +43,9 @@
     // Market selection survives calendar navigation: non-default market / threshold are appended to every home link.
     $mkParams = array_filter([
         'mercato' => $market['key'] !== 'goal' ? $market['key'] : null,
-        'soglia'  => $market['line'] !== $market['default_line'] ? number_format($market['line'], 1, '.', '') : null,
+        'soglia'  => $market['btts'] ? \App\Http\Controllers\MatchController::BTTS_OPTION : ($market['line'] !== $market['default_line'] ? number_format($market['line'], 1, '.', '') : null),
     ]);
+    $mkBttsUrl = route('home', array_filter(['date' => $selectedYmd, 'soglia' => \App\Http\Controllers\MatchController::BTTS_OPTION]));
     $mkUrl = function (string $key, float $line, float $default) use ($selectedYmd) {
         return route('home', array_filter(['date' => $selectedYmd, 'mercato' => $key !== 'goal' ? $key : null, 'soglia' => $line !== $default ? number_format($line, 1, '.', '') : null]));
     };
@@ -181,6 +182,7 @@
     .rb-mk__btn, .rb-mk__chip { display: inline-block; border: 1px solid #cfdcd5; background: #fff; color: #2c4a3d; font-weight: 600; line-height: 1.2; text-decoration: none; transition: background-color .12s ease, border-color .12s ease, color .12s ease; }
     .rb-mk__btn { padding: .26rem .7rem; border-radius: .5rem; font-size: .8rem; }
     .rb-mk__chip { min-width: 2.2rem; padding: .18rem .4rem; border-radius: .45rem; font-size: .74rem; text-align: center; font-variant-numeric: tabular-nums; }
+    .rb-mk__chip--gg { margin-left: .35rem; }   /* not a threshold: a small gap separates it from the Over/Under lines */
     .rb-mk__btn:hover, .rb-mk__chip:hover { background: #f3f8f5; border-color: #9fbbad; color: #14392b; }
     .rb-mk__btn.is-active, .rb-mk__chip.is-active { background: #14392b; border-color: #14392b; color: #fff; }
     .rb-mk__btn:focus-visible, .rb-mk__chip:focus-visible { outline: 2px solid var(--rbp-green-stat); outline-offset: 2px; }
@@ -366,6 +368,7 @@
         .rb-mk__lbl { font-size: .6rem; line-height: 1.1; }
         .rb-mk__chips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .25rem; }
         .rb-mk__chip { min-width: 0; padding: .22rem .1rem; font-size: .78rem; }
+        .rb-mk__chip--gg { margin-left: 0; }
         .rb-mk__seg { gap: .3rem; }
         .rb-mk__btn { padding: .28rem .6rem; font-size: .8rem; }
     }
@@ -490,8 +493,12 @@
         <span class="rb-mk__lbl" id="rb-mk-lbl2">Soglia Over/Under</span>
         <nav class="rb-mk__chips" aria-labelledby="rb-mk-lbl2">
             @foreach($market['lines'] as $mkLineOpt)
-            <a class="rb-mk__chip{{ $mkLineOpt === $market['line'] ? ' is-active' : '' }}" href="{{ $mkUrl($market['key'], $mkLineOpt, $market['default_line']) }}" data-line-option="{{ number_format($mkLineOpt, 1, '.', '') }}"@if($mkLineOpt === $market['line']) aria-current="true"@endif>{{ number_format($mkLineOpt, 1, '.', '') }}</a>
+            @php $mkLineOn = ! $market['btts'] && $mkLineOpt === $market['line']; @endphp
+            <a class="rb-mk__chip{{ $mkLineOn ? ' is-active' : '' }}" href="{{ $mkUrl($market['key'], $mkLineOpt, $market['default_line']) }}" data-line-option="{{ number_format($mkLineOpt, 1, '.', '') }}"@if($mkLineOn) aria-current="true"@endif>{{ number_format($mkLineOpt, 1, '.', '') }}</a>
             @endforeach
+            @if($market['family'] === null)
+            <a class="rb-mk__chip rb-mk__chip--gg{{ $market['btts'] ? ' is-active' : '' }}" href="{{ $mkBttsUrl }}" data-line-option="{{ \App\Http\Controllers\MatchController::BTTS_OPTION }}" title="Entrambe le squadre segnano (Goal / No goal)"@if($market['btts']) aria-current="true"@endif>G/G</a>
+            @endif
         </nav>
     </div>
 </section>
