@@ -73,6 +73,7 @@
 @endphp
 
 {{-- A. Breadcrumb + banner + horizontal navigation (Step 138 layout) --}}
+<link href="{{ asset('css/robetting-match.css') }}?v={{ @filemtime(public_path('css/robetting-match.css')) }}" rel="stylesheet">
 <style>
     .rb-match { --rb-green: #14392b; --rb-green-2: #1f8f5f; --rb-line: #dfe8e3; --rb-soft: #f1f6f3; }
     .rb-crumbs { font-size: .8125rem; color: #5b6f66; margin: -.5rem 0 .75rem; }
@@ -305,602 +306,7 @@
 <div class="col-12 col-lg-8" data-testid="match-main">
 <div class="rb-pane is-active" data-pane="analisi">
 
-{{-- A2. Pronostico Robetting (pre-match only) --}}
-@if($publicPrediction !== null)
-@php
-    $pp = $publicPrediction;
-    $ppOutcomes = [
-        ['label' => '1', 'prob' => $pp['probability_home'], 'odds' => $pp['fair_odds_home']],
-        ['label' => 'X', 'prob' => $pp['probability_draw'], 'odds' => $pp['fair_odds_draw']],
-        ['label' => '2', 'prob' => $pp['probability_away'], 'odds' => $pp['fair_odds_away']],
-    ];
-    $ppMax = max($pp['probability_home'], $pp['probability_draw'], $pp['probability_away']);
-@endphp
-<div class="mt-3" data-testid="public-prediction">
-    <h2 class="fs-5 fw-semibold mb-1">Pronostico Robetting <span class="text-muted fw-normal fs-6">· 1X2</span></h2>
-    <p class="text-muted small mb-3">Esito finale 1X2 con quote eque Robetting (non quote bookmaker).</p>
-    <div class="rb-summary-body">
-        <div class="p-0">
-            <div class="row text-center g-2">
-                @foreach($ppOutcomes as $o)
-                @php $isTop = $o['prob'] === $ppMax; @endphp
-                <div class="col-4" data-outcome="{{ $o['label'] }}">
-                    <div class="rb-tile rb-tile--{{ ['1' => 'home', 'X' => 'draw', '2' => 'away'][$o['label']] }} {{ $isTop ? 'rb-tile--top' : '' }}">
-                        <div class="small fw-semibold">{{ ['1' => 'Vittoria ' . $match->homeTeam->name, 'X' => 'Pareggio', '2' => 'Vittoria ' . $match->awayTeam->name][$o['label']] }} <span class="text-muted fw-normal">({{ $o['label'] }})</span></div>
-                        <div class="rb-tile__pct">{{ $pct($o['prob'] * 100) }}</div>
-                        <div class="text-muted small">
-                            Quota equa {{ $o['odds'] !== null ? number_format($o['odds'], 2) : '–' }}
-                        </div>
-                    </div>
-                </div>
-                @endforeach
-            </div>
-            @php $dc = \App\Support\FairOdds::doubleChance($pp['probability_home'], $pp['probability_draw'], $pp['probability_away']); @endphp
-            @if($dc !== null)
-            <div class="row text-center g-2 mt-1" data-testid="double-chance">
-                @foreach($dc as $dcLabel => $dcProb)
-                <div class="col-4" data-double-chance="{{ $dcLabel }}">
-                    <div class="rounded py-1 bg-body-tertiary">
-                        <div class="text-muted small">{{ $dcLabel }}</div>
-                        <div class="fs-5 fw-semibold">{{ $pct($dcProb * 100) }}</div>
-                        {{ $fairSpan($dcProb) }}
-                    </div>
-                </div>
-                @endforeach
-            </div>
-            @endif
-            @php
-                $stH = $standingRow((int) $match->home_team_id);
-                $stA = $standingRow((int) $match->away_team_id);
-                $avgPts = fn (?array $r) => $r !== null && $r['played'] > 0 ? number_format($r['points'] / $r['played'], 2, ',', '') : '–';
-            @endphp
-            @if($stH !== null && $stA !== null)
-            <div class="rb-strip row g-0 text-center mt-3" data-testid="summary-standing-strip">
-                <div class="col-12 col-md-4 rb-strip__cell p-2">
-                    <div class="small fw-semibold mb-1">Punti in classifica</div>
-                    <div class="d-flex justify-content-center align-items-center gap-3">
-                        {{ $logo('teams', $pl['logos']['home'] ?? null, $match->homeTeam->name, 'rb-mini') }}<strong class="fs-5" data-strip="points-home">{{ $stH['points'] }}</strong>
-                        <strong class="fs-5" data-strip="points-away">{{ $stA['points'] }}</strong>{{ $logo('teams', $pl['logos']['away'] ?? null, $match->awayTeam->name, 'rb-mini') }}
-                    </div>
-                </div>
-                <div class="col-12 col-md-4 rb-strip__cell p-2">
-                    <div class="small fw-semibold mb-1">Stato di forma (ultime 5)</div>
-                    <div class="d-flex justify-content-center align-items-center gap-3 flex-wrap">
-                        <span class="d-inline-flex align-items-center gap-1">{{ $logo('teams', $pl['logos']['home'] ?? null, $match->homeTeam->name, 'rb-mini') }}{{ $formPills($formLevels['home'] ?? null) ?: '–' }}</span>
-                        <span class="d-inline-flex align-items-center gap-1">{{ $formPills($formLevels['away'] ?? null) ?: '–' }}{{ $logo('teams', $pl['logos']['away'] ?? null, $match->awayTeam->name, 'rb-mini') }}</span>
-                    </div>
-                </div>
-                <div class="col-12 col-md-4 rb-strip__cell p-2">
-                    <div class="small fw-semibold mb-1">Media punti</div>
-                    <div class="d-flex justify-content-center align-items-center gap-3">
-                        {{ $logo('teams', $pl['logos']['home'] ?? null, $match->homeTeam->name, 'rb-mini') }}<strong class="fs-5" data-strip="avg-home">{{ $avgPts($stH) }}</strong>
-                        <strong class="fs-5" data-strip="avg-away">{{ $avgPts($stA) }}</strong>{{ $logo('teams', $pl['logos']['away'] ?? null, $match->awayTeam->name, 'rb-mini') }}
-                    </div>
-                </div>
-            </div>
-            <div class="text-muted small mt-1">Classifica del campionato prima di questa partita.</div>
-            @endif
-            <div class="small mt-2 d-flex flex-wrap justify-content-between gap-2" data-testid="summary-links">
-                <span class="text-muted">Quote eque Robetting: non sono quote bookmaker.</span>
-                <a href="#confronto-bookmaker" data-rb-go="quote">{{ !empty($goalComparison) ? 'Confronta con le quote bookmaker' : 'Vai a Quote e Valore' }} →</a>
-            </div>
-            @if($pp['fallback_used'])
-            @php
-                $fbr = $pp['fallback_reason'] ?? [];
-                $fbWhat = [];
-                if (!empty($fbr['latent_missing_home']) || !empty($fbr['latent_missing_away'])) $fbWhat[] = 'forza dinamica (Latent)';
-                if (!empty($fbr['structural_missing_home']) || !empty($fbr['structural_missing_away'])) $fbWhat[] = 'dati strutturali';
-                $fbTeams = [];
-                if (!empty($fbr['latent_missing_home']) || !empty($fbr['structural_missing_home'])) $fbTeams[] = $match->homeTeam->name;
-                if (!empty($fbr['latent_missing_away']) || !empty($fbr['structural_missing_away'])) $fbTeams[] = $match->awayTeam->name;
-            @endphp
-            <div class="small text-muted mt-2" data-testid="public-prediction-fallback-note">
-                Stima calcolata con il modello di riserva FULL59, non con il modello principale.
-                @if($fbWhat && $fbTeams)
-                    Mancano {{ implode(' e ', $fbWhat) }} per {{ implode(', ', array_unique($fbTeams)) }}.
-                @endif
-            </div>
-            @endif
-            <div class="small text-muted mt-2" data-testid="public-prediction-model">
-                Modello: {{ $pp['fallback_used'] ? 'FULL59 (modello di riserva)' : 'Candidate47 (Latent + Structural)' }}
-                · stima calcolata al caricamento della pagina con i soli dati precedenti al calcio d'inizio.
-            </div>
-            @if($showPredictionDiagnostics ?? false)
-            <div class="small text-muted mt-2" data-testid="public-prediction-diagnostics">
-                Modello: {{ strtoupper($pp['model_used']) }}
-                @if($pp['fallback_used'])
-                    · fallback Candidate47:
-                    @php
-                        $fr = $pp['fallback_reason'] ?? null;
-                        $missingParts = [];
-                        if ($fr && array_key_exists('experimental_artifacts_missing', $fr)) {
-                            $missingParts[] = 'artifact sperimentali mancanti: ' . implode(', ', $fr['experimental_artifacts_missing']);
-                        } elseif ($fr && array_key_exists('latent_missing_home', $fr)) {
-                            $missingHome = $fr['latent_missing_home'] || $fr['structural_missing_home'];
-                            $missingAway = $fr['latent_missing_away'] || $fr['structural_missing_away'];
-                            $what = [];
-                            if ($fr['latent_missing_home'] || $fr['latent_missing_away']) $what[] = 'Latent';
-                            if ($fr['structural_missing_home'] || $fr['structural_missing_away']) $what[] = 'Structural';
-                            $teams = [];
-                            if ($missingHome) $teams[] = $match->homeTeam->name;
-                            if ($missingAway) $teams[] = $match->awayTeam->name;
-                            if ($what) {
-                                $missingParts[] = implode(' + ', $what) . ' mancanti per ' . implode(', ', array_unique($teams));
-                            }
-                        }
-                    @endphp
-                    {{ $missingParts ? implode('; ', $missingParts) : 'motivo non disponibile' }}
-                @endif
-                @if(!empty($pp['experimental_profile']))
-                    @php $ep = $pp['experimental_profile']; @endphp
-                    <div data-testid="public-prediction-experimental-profile">
-                        Profilo sperimentale: Recent={{ $ep['recent_window_mode'] }} · Elo={{ $ep['elo_mode'] }} ·
-                        Candidate47={{ $ep['cand47_artifact'] }} · Latent={{ $ep['latent_snapshot'] }} ·
-                        Structural={{ $ep['structural_snapshot'] }}
-                    </div>
-                @endif
-            </div>
-            @endif
-        </div>
-    </div>
-</div>
-@endif
-
-@includeWhen($matchViewMode === 'pre_match', 'matches.partials.stats-overview')
-
-{{-- Probabilità GOAL Robetting — Bivariate Poisson from the same Candidate47 lambdas as the box above. Derived, not stored. --}}
-@if(!empty($goalMarkets))
-@php $gm = $goalMarkets; @endphp
-<div class="mt-4" id="fam-goal" data-testid="goal-markets">
-    <h2 class="fs-5 fw-semibold mb-3">Probabilità GOAL Robetting <span class="text-muted fw-normal fs-6">· Analisi Gol</span></h2>
-    @php
-        // Top strip: reuses the already-computed GOAL markets (same $goalMarkets as the tables below) and the existing season
-        // analytics; nothing is recalculated here.
-        $sumOu = $gm['total_goals']['2.5'] ?? null;
-        $sumBtts = $gm['btts'] ?? null;
-        $gfga = function (?array $a) {
-            $a = $a['summary'] ?? null;
-            if ($a === null || ($a['matches_played'] ?? 0) < 1 || $a['avg_goals_for'] === null) { return null; }
-            return ['gf' => $a['avg_goals_for'], 'ga' => $a['avg_goals_against'], 'cs' => round($a['clean_sheets'] / $a['matches_played'] * 100)];
-        };
-        $gfgaH = $gfga($homeSeasonAnalytics ?? null);
-        $gfgaA = $gfga($awaySeasonAnalytics ?? null);
-        $n2 = fn ($v) => number_format((float) $v, 2, ',', '');
-    @endphp
-    <div class="rb-strip rb-strip--2x2 row g-0 text-center mb-3" data-testid="summary-goal-ou">
-        @if($sumBtts !== null)
-        <div class="col-12 col-md-6 rb-strip__cell p-2" data-testid="goal-btts">
-            <div class="small fw-semibold mb-1">Entrambe segnano (BTTS)</div>
-            <div class="row g-2">
-                <div class="col-6" data-summary="goal"><div class="rb-yes py-1"><div class="small">Goal</div><div class="fs-5 fw-bold" data-btts="yes">{{ $pct($sumBtts['yes'] * 100) }}</div>{{ $fairSpan($sumBtts['yes']) }}</div></div>
-                <div class="col-6" data-summary="nogoal"><div class="rb-no py-1"><div class="small">NoGoal</div><div class="fs-5 fw-bold" data-btts="no">{{ $pct($sumBtts['no'] * 100) }}</div>{{ $fairSpan($sumBtts['no']) }}</div></div>
-            </div>
-        </div>
-        @endif
-        @if($sumOu !== null)
-        <div class="col-12 col-md-6 rb-strip__cell p-2">
-            <div class="small fw-semibold mb-1">Over/Under 2,5</div>
-            <div class="row g-2">
-                <div class="col-6" data-summary="over25"><div class="rb-yes py-1"><div class="small">Over</div><div class="fs-5 fw-bold">{{ $pct($sumOu['over'] * 100) }}</div>{{ $fairSpan($sumOu['over']) }}</div></div>
-                <div class="col-6" data-summary="under25"><div class="rb-no py-1"><div class="small">Under</div><div class="fs-5 fw-bold">{{ $pct($sumOu['under'] * 100) }}</div>{{ $fairSpan($sumOu['under']) }}</div></div>
-            </div>
-        </div>
-        @endif
-        @if($gfgaH !== null && $gfgaA !== null)
-        <div class="col-12 col-md-6 rb-strip__cell p-2" data-testid="summary-goals-avg">
-            <div class="small fw-semibold mb-1">Gol fatti / subiti (media)</div>
-            <div class="small d-flex justify-content-around align-items-center">
-                <span>{{ $logo('teams', $pl['logos']['home'] ?? null, $match->homeTeam->name, 'rb-mini') }}<div class="fw-bold">{{ $n2($gfgaH['gf']) }} / {{ $n2($gfgaH['ga']) }}</div></span>
-                <span>{{ $logo('teams', $pl['logos']['away'] ?? null, $match->awayTeam->name, 'rb-mini') }}<div class="fw-bold">{{ $n2($gfgaA['gf']) }} / {{ $n2($gfgaA['ga']) }}</div></span>
-            </div>
-        </div>
-        <div class="col-12 col-md-6 rb-strip__cell p-2" data-testid="summary-clean-sheet">
-            <div class="small fw-semibold mb-1">Clean sheet</div>
-            <div class="small d-flex justify-content-around align-items-center">
-                <span>{{ $logo('teams', $pl['logos']['home'] ?? null, $match->homeTeam->name, 'rb-mini') }}<div class="fw-bold">{{ $gfgaH['cs'] }}%</div></span>
-                <span>{{ $logo('teams', $pl['logos']['away'] ?? null, $match->awayTeam->name, 'rb-mini') }}<div class="fw-bold">{{ $gfgaA['cs'] }}%</div></span>
-            </div>
-        </div>
-        @endif
-    </div>
-    @if($gfgaH !== null && $gfgaA !== null)<div class="text-muted small mb-3" style="margin-top:-.5rem">Medie e clean sheet: partite della stagione in corso nella competizione, prima del calcio d'inizio.</div>@endif
-    <details class="rb-more mt-2" data-testid="goal-more"><summary>Tutte le linee Over/Under, Multigol e Team Goals</summary>
-    <div class="row g-3 mt-1">
-        <div class="col-12 col-xl-6" data-testid="goal-over-under">
-            <div class="card h-100">
-                <div class="card-header py-2 small fw-semibold">Over/Under gol totali</div>
-                <table class="table table-sm align-middle mb-0 text-center">
-                    <thead class="table-light"><tr><th class="text-start ps-3">Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
-                    <tbody>
-                    @foreach($gm['total_goals'] as $line => $p)
-                        <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p['over'] * 100) }}{{ $fairSpan($p['over']) }}</td><td class="pe-3">{{ $pct($p['under'] * 100) }}{{ $fairSpan($p['under']) }}</td></tr>
-                    @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        <div class="col-12 col-xl-6">
-            <div class="row g-3">
-                <div class="col-12" data-testid="goal-multigol">
-                    <div class="card">
-                        <div class="card-header py-2 small fw-semibold">Multigol</div>
-                        <div class="card-body p-2">
-                            <div class="d-flex flex-column gap-2">
-                                @foreach($gm['multigol'] as $range => $p)
-                                <div class="row g-2 align-items-center" data-multigol="{{ $range }}">
-                                    <div class="col-3 col-sm-2 small text-nowrap">{{ str_replace('-', '–', $range) }} gol</div>
-                                    <div class="col-3 col-sm-2 fw-semibold">{{ $pct($p * 100) }}</div>
-                                    <div class="col-6 col-sm-5"><div class="rb-bar" role="img" aria-label="{{ $pct($p * 100) }}"><span style="width: {{ min(100, max(0, round($p * 100))) }}%"></span></div></div>
-                                    <div class="col-12 col-sm-3 text-sm-end">{{ $fairSpan($p) }}</div>
-                                </div>
-                                @endforeach
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12" data-testid="goal-team-goals">
-            <div class="card">
-                <div class="card-header py-2 small fw-semibold">Team Goals</div>
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0 text-center">
-                        <thead class="table-light">
-                            <tr><th class="text-start ps-3" rowspan="2">Linea</th><th colspan="2" class="border-bottom-0">{{ $match->homeTeam->name }}</th><th colspan="2" class="pe-3 border-bottom-0">{{ $match->awayTeam->name }}</th></tr>
-                            <tr><th>Over</th><th>Under</th><th>Over</th><th class="pe-3">Under</th></tr>
-                        </thead>
-                        <tbody>
-                        @foreach($gm['team_goals']['home'] as $line => $h)
-                            @php $a = $gm['team_goals']['away'][$line]; @endphp
-                            <tr data-line="{{ $line }}">
-                                <td class="text-start ps-3">{{ $line }}</td>
-                                <td>{{ $pct($h['over'] * 100) }}{{ $fairSpan($h['over']) }}</td><td>{{ $pct($h['under'] * 100) }}{{ $fairSpan($h['under']) }}</td>
-                                <td>{{ $pct($a['over'] * 100) }}{{ $fairSpan($a['over']) }}</td><td class="pe-3">{{ $pct($a['under'] * 100) }}{{ $fairSpan($a['under']) }}</td>
-                            </tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-    </details>
-</div>
-@endif
-
-{{-- Analisi CORNER — EXPERIMENTAL negative-binomial + copula model (CornerModelService, versioned artifact). Derived live, not stored.
-     Information only: no odds comparison, no recommendation. Hidden when null (not pre-match / unsupported competition). --}}
-@if(!empty($cornerAnalysis))
-@php
-    $ca = $cornerAnalysis;
-    $dec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
-@endphp
-<div class="mt-4" id="fam-corner" data-testid="corner-analysis">
-    <h2 class="fs-5 fw-semibold mb-1">Analisi corner <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
-    @if(empty($ca['available']))
-        <p class="text-muted small mb-0" data-testid="corner-unavailable">Dati insufficienti per l'analisi dei corner di questa partita.</p>
-    @else
-        @php $f = $ca['features']; @endphp
-        @include('matches.partials.market-summary', ['k' => 'corner', 'label' => 'corner attesi', 'muHome' => $ca['mu_home'], 'muAway' => $ca['mu_away'], 'muTotal' => $ca['expected_total'], 'dec' => $dec, 'scope' => $ca['scope'] ?? null,
-            'rows' => collect($ca['over'])->map(fn ($p, $line) => ['over' => $p, 'under' => $ca['under'][$line]])->all()])
-        <details class="rb-more mt-3" data-testid="corner-more"><summary>Tutte le linee e medie storiche</summary>
-        <div class="row g-3 mt-1">
-            <div class="col-12" data-testid="corner-over-under">
-                <div class="card h-100">
-                    <div class="card-header py-2 small fw-semibold">Over/Under corner totali</div>
-                    <table class="table table-sm align-middle mb-0 text-center">
-                        <thead class="table-light"><tr><th class="text-start ps-3">Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
-                        <tbody>
-                        @foreach($ca['over'] as $line => $p)
-                            <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p * 100) }}{{ $fairSpan($p) }}</td><td class="pe-3">{{ $pct($ca['under'][$line] * 100) }}{{ $fairSpan($ca['under'][$line]) }}</td></tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            @if(!empty($ca['team_lines']['home']) && !empty($ca['team_lines']['away']))
-            <div class="col-12" data-testid="corner-team-lines">
-                <div class="card">
-                    <div class="card-header py-2 small fw-semibold">Over/Under corner per squadra</div>
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 text-center">
-                            <thead class="table-light"><tr><th class="text-start ps-3">Squadra</th><th>Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
-                            <tbody>
-                            @foreach(['home' => $match->homeTeam->name, 'away' => $match->awayTeam->name] as $side => $teamName)
-                                @foreach($ca['team_lines'][$side] as $line => $p)
-                                    <tr data-team="{{ $side }}" data-line="{{ $line }}">
-                                        <td class="text-start ps-3">{{ $loop->first ? $teamName : '' }}</td>
-                                        <td>{{ $line }}</td>
-                                        <td>{{ $pct($p['over'] * 100) }}{{ $fairSpan($p['over']) }}</td>
-                                        <td class="pe-3">{{ $pct($p['under'] * 100) }}{{ $fairSpan($p['under']) }}</td>
-                                    </tr>
-                                @endforeach
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            @endif
-            <div class="col-12" data-testid="corner-history">
-                <div class="card">
-                    <div class="card-header py-2 small fw-semibold">Medie storiche corner (ultime 10 partite)</div>
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 text-center">
-                            <thead class="table-light"><tr><th class="text-start ps-3">Squadra</th><th>Fatti</th><th>Concessi</th><th class="pe-3">Partite con dati</th></tr></thead>
-                            <tbody>
-                                <tr data-team="home"><td class="text-start ps-3">{{ $match->homeTeam->name }}</td><td>{{ $dec($f['h_for10'] ?? null) }}</td><td>{{ $dec($f['h_ag10'] ?? null) }}</td><td class="pe-3">{{ $f['h_n10'] ?? 0 }}</td></tr>
-                                <tr data-team="away"><td class="text-start ps-3">{{ $match->awayTeam->name }}</td><td>{{ $dec($f['a_for10'] ?? null) }}</td><td>{{ $dec($f['a_ag10'] ?? null) }}</td><td class="pe-3">{{ $f['a_n10'] ?? 0 }}</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-        </details>
-        @if(min((int) ($f['h_n10'] ?? 0), (int) ($f['a_n10'] ?? 0)) < 5)
-            <p class="text-muted small mt-2 mb-0" data-testid="corner-limited-history">Storico limitato: le medie si basano su meno di 5 partite con dati per almeno una delle due squadre, la stima è meno affidabile.</p>
-        @endif
-        <p class="text-muted small mt-2 mb-0">Modello sperimentale: stima statistica basata sullo storico dei corner, solo a scopo informativo.</p>
-    @endif
-</div>
-@endif
-
-{{-- Analisi tiri in porta — EXPERIMENTAL direct negative-binomial model (SotModelService, versioned artifact), independent home/away NB, totals by
-     convolution. Derived live, not stored. Information only. Hidden when null (not pre-match / unsupported competition). --}}
-@if(!empty($sotAnalysis))
-@php
-    $sa = $sotAnalysis;
-    $sdec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
-@endphp
-<div class="mt-4" id="fam-sot" data-testid="sot-analysis">
-    <h2 class="fs-5 fw-semibold mb-1">Analisi tiri in porta <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
-    @if(empty($sa['available']))
-        <p class="text-muted small mb-0" data-testid="sot-unavailable">Dati insufficienti per l'analisi dei tiri in porta di questa partita.</p>
-    @else
-        @php $sf = $sa['features']; $sLimited = min((int) ($sf['h_n10'] ?? 0), (int) ($sf['a_n10'] ?? 0)) < 5; @endphp
-        @include('matches.partials.market-summary', ['k' => 'sot', 'label' => 'tiri in porta attesi', 'muHome' => $sa['mu_home'], 'muAway' => $sa['mu_away'], 'muTotal' => $sa['expected_total'], 'dec' => $sdec, 'scope' => $sa['scope'] ?? null, 'rows' => $sa['total_lines']])
-        <details class="rb-more mt-3" data-testid="sot-more"><summary>Tutte le linee e medie storiche</summary>
-        <div class="row g-3 mt-1">
-            <div class="col-12" data-testid="sot-total-over-under">
-                <div class="card h-100">
-                    <div class="card-header py-2 small fw-semibold">Over/Under tiri in porta totali</div>
-                    <table class="table table-sm align-middle mb-0 text-center">
-                        <thead class="table-light"><tr><th class="text-start ps-3">Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
-                        <tbody>
-                        @foreach($sa['total_lines'] as $line => $p)
-                            <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p['over'] * 100) }}{{ $fairSpan($p['over']) }}</td><td class="pe-3">{{ $pct($p['under'] * 100) }}{{ $fairSpan($p['under']) }}</td></tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="col-12" data-testid="sot-team-lines">
-                <div class="card">
-                    <div class="card-header py-2 small fw-semibold">Over/Under tiri in porta per squadra</div>
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 text-center">
-                            <thead class="table-light">
-                                <tr><th class="text-start ps-3" rowspan="2">Linea</th><th colspan="2">{{ $match->homeTeam->name }}</th><th colspan="2" class="pe-3">{{ $match->awayTeam->name }}</th></tr>
-                                <tr><th>Over</th><th>Under</th><th>Over</th><th class="pe-3">Under</th></tr>
-                            </thead>
-                            <tbody>
-                            @foreach($sa['team_lines']['home'] as $line => $h)
-                                @php $aw = $sa['team_lines']['away'][$line]; @endphp
-                                <tr data-line="{{ $line }}">
-                                    <td class="text-start ps-3">{{ $line }}</td>
-                                    <td data-sot-side="home" data-sot-dir="over">{{ $pct($h['over'] * 100) }}{{ $fairSpan($h['over']) }}</td>
-                                    <td data-sot-side="home" data-sot-dir="under">{{ $pct($h['under'] * 100) }}{{ $fairSpan($h['under']) }}</td>
-                                    <td data-sot-side="away" data-sot-dir="over">{{ $pct($aw['over'] * 100) }}{{ $fairSpan($aw['over']) }}</td>
-                                    <td class="pe-3" data-sot-side="away" data-sot-dir="under">{{ $pct($aw['under'] * 100) }}{{ $fairSpan($aw['under']) }}</td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="col-12" data-testid="sot-history">
-                <div class="card">
-                    <div class="card-header py-2 small fw-semibold">Medie storiche tiri in porta (ultime 10 partite)</div>
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 text-center">
-                            <thead class="table-light"><tr><th class="text-start ps-3">Squadra</th><th>Fatti</th><th>Concessi</th><th class="pe-3">Partite con dati</th></tr></thead>
-                            <tbody>
-                                <tr data-team="home"><td class="text-start ps-3">{{ $match->homeTeam->name }}</td><td>{{ $sdec($sf['h_tf10'] ?? null) }}</td><td>{{ $sdec($sf['h_ta10'] ?? null) }}</td><td class="pe-3">{{ $sf['h_n10'] ?? 0 }}</td></tr>
-                                <tr data-team="away"><td class="text-start ps-3">{{ $match->awayTeam->name }}</td><td>{{ $sdec($sf['a_tf10'] ?? null) }}</td><td>{{ $sdec($sf['a_ta10'] ?? null) }}</td><td class="pe-3">{{ $sf['a_n10'] ?? 0 }}</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-        </details>
-        @if($sLimited)
-            <p class="text-muted small mt-2 mb-0" data-testid="sot-limited-history">Storico limitato: le medie si basano su meno di 5 partite con dati per almeno una delle due squadre, la stima è meno affidabile.</p>
-        @endif
-        <p class="text-muted small mt-2 mb-0" data-testid="sot-note">Modello sperimentale, solo a scopo informativo: le probabilità sono stime statistiche. Le quote eque derivano dalle probabilità del modello e non sono quote bookmaker.</p>
-    @endif
-</div>
-@endif
-
-{{-- Analisi falli — EXPERIMENTAL direct negative-binomial model (FoulsModelService, versioned artifact), independent home/away NB, totals by
-     convolution. Derived live, not stored. Information only. Hidden when null (not pre-match / unsupported competition). --}}
-@if(!empty($foulsAnalysis))
-@php
-    $fa = $foulsAnalysis;
-    $fdec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
-@endphp
-<div class="mt-4" id="fam-fouls" data-testid="fouls-analysis">
-    <h2 class="fs-5 fw-semibold mb-1">Analisi falli <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
-    @if(empty($fa['available']))
-        <p class="text-muted small mb-0" data-testid="fouls-unavailable">Dati insufficienti per l'analisi dei falli di questa partita.</p>
-    @else
-        @php $fh = $fa['history']; $fLimited = min((int) $fh['home_team']['matches_10'], (int) $fh['away_team']['matches_10']) < 5; @endphp
-        @include('matches.partials.market-summary', ['k' => 'fouls', 'label' => 'falli attesi', 'muHome' => $fa['mu_home'], 'muAway' => $fa['mu_away'], 'muTotal' => $fa['expected_total'], 'dec' => $fdec, 'scope' => $fa['scope'] ?? null, 'rows' => $fa['total_lines']])
-        <details class="rb-more mt-3" data-testid="fouls-more"><summary>Tutte le linee e medie storiche</summary>
-        <div class="row g-3 mt-1">
-            <div class="col-12" data-testid="fouls-total-over-under">
-                <div class="card h-100">
-                    <div class="card-header py-2 small fw-semibold">Over/Under falli totali</div>
-                    <table class="table table-sm align-middle mb-0 text-center">
-                        <thead class="table-light"><tr><th class="text-start ps-3">Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
-                        <tbody>
-                        @foreach($fa['total_lines'] as $line => $p)
-                            <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p['over'] * 100) }}{{ $fairSpan($p['over']) }}</td><td class="pe-3">{{ $pct($p['under'] * 100) }}{{ $fairSpan($p['under']) }}</td></tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="col-12" data-testid="fouls-team-lines">
-                <div class="card">
-                    <div class="card-header py-2 small fw-semibold">Over/Under falli per squadra</div>
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 text-center">
-                            <thead class="table-light">
-                                <tr><th class="text-start ps-3" rowspan="2">Linea</th><th colspan="2">{{ $match->homeTeam->name }}</th><th colspan="2" class="pe-3">{{ $match->awayTeam->name }}</th></tr>
-                                <tr><th>Over</th><th>Under</th><th>Over</th><th class="pe-3">Under</th></tr>
-                            </thead>
-                            <tbody>
-                            @foreach($fa['team_lines']['home'] as $line => $h)
-                                @php $aw = $fa['team_lines']['away'][$line]; @endphp
-                                <tr data-line="{{ $line }}">
-                                    <td class="text-start ps-3">{{ $line }}</td>
-                                    <td data-fouls-side="home" data-fouls-dir="over">{{ $pct($h['over'] * 100) }}{{ $fairSpan($h['over']) }}</td>
-                                    <td data-fouls-side="home" data-fouls-dir="under">{{ $pct($h['under'] * 100) }}{{ $fairSpan($h['under']) }}</td>
-                                    <td data-fouls-side="away" data-fouls-dir="over">{{ $pct($aw['over'] * 100) }}{{ $fairSpan($aw['over']) }}</td>
-                                    <td class="pe-3" data-fouls-side="away" data-fouls-dir="under">{{ $pct($aw['under'] * 100) }}{{ $fairSpan($aw['under']) }}</td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="col-12" data-testid="fouls-history">
-                <div class="card">
-                    <div class="card-header py-2 small fw-semibold">Medie storiche falli (ultime 5 e 10 partite)</div>
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 text-center">
-                            <thead class="table-light">
-                                <tr><th class="text-start ps-3" rowspan="2">Squadra</th><th colspan="3">Ultime 5</th><th colspan="3" class="pe-3">Ultime 10</th></tr>
-                                <tr><th>Commessi</th><th>Subiti</th><th>Partite con dati</th><th>Commessi</th><th>Subiti</th><th class="pe-3">Partite con dati</th></tr>
-                            </thead>
-                            <tbody>
-                            @foreach(['home' => 'home_team', 'away' => 'away_team'] as $fSide => $fKey)
-                                @php $ft = $fh[$fKey]; @endphp
-                                <tr data-team="{{ $fSide }}"><td class="text-start ps-3">{{ $fSide === 'home' ? $match->homeTeam->name : $match->awayTeam->name }}</td><td>{{ $fdec($ft['committed_5']) }}</td><td>{{ $fdec($ft['suffered_5']) }}</td><td>{{ $ft['matches_5'] }}</td><td>{{ $fdec($ft['committed_10']) }}</td><td>{{ $fdec($ft['suffered_10']) }}</td><td class="pe-3">{{ $ft['matches_10'] }}</td></tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-        </details>
-        <p class="text-muted small mt-2 mb-0" data-testid="fouls-league-mean">Media della competizione in stagione (partite con dati: {{ $fh['league']['matches'] }}): casa {{ $fdec($fh['league']['home_mean']) }}, trasferta {{ $fdec($fh['league']['away_mean']) }}.</p>
-        @if($fLimited)
-            <p class="text-muted small mt-2 mb-0" data-testid="fouls-limited-history">Storico limitato: le medie si basano su meno di 5 partite con dati per almeno una delle due squadre, la stima è meno affidabile.</p>
-        @endif
-        <p class="text-muted small mt-2 mb-0" data-testid="fouls-note">Modello sperimentale, solo a scopo informativo: le probabilità sono stime statistiche. Le quote eque derivano dalle probabilità del modello e non sono quote bookmaker.</p>
-    @endif
-</div>
-@endif
-
-{{-- Analisi cartellini gialli — EXPERIMENTAL Poisson-regression mean + binomial (under-dispersed) distribution (YellowsModelService, versioned artifact),
-     independent home/away, totals by exact convolution. Player yellow cards only (no staff, reds or booking points). Derived live, not stored.
-     Information only. Hidden when null (not pre-match / unsupported competition). --}}
-@if(!empty($yellowsAnalysis))
-@php
-    $ya = $yellowsAnalysis;
-    $ydec = fn(?float $v) => $v === null ? 'n.d.' : number_format($v, 1, ',', '');
-@endphp
-<div class="mt-4" id="fam-yellows" data-testid="yellows-analysis">
-    <h2 class="fs-5 fw-semibold mb-1">Analisi cartellini gialli <span class="text-muted fw-normal fs-6">· Sperimentale</span></h2>
-    <p class="small text-muted mb-2" data-testid="yellows-scope">Ammonizioni (cartellini gialli) ai giocatori: non sono inclusi cartellini allo staff, cartellini rossi e punti ammonizione.</p>
-    @if(empty($ya['available']))
-        <p class="text-muted small mb-0" data-testid="yellows-unavailable">Dati insufficienti per l'analisi dei cartellini gialli di questa partita.</p>
-    @else
-        @php
-            $yh = $ya['history'];
-            $yLimited = min((int) $yh['home_team']['matches_10'], (int) $yh['away_team']['matches_10']) < 5;
-            $yExcluded = (int) ($yh['home_team']['excluded_10']['disputed'] ?? 0) + (int) ($yh['home_team']['excluded_10']['missing'] ?? 0)
-                + (int) ($yh['away_team']['excluded_10']['disputed'] ?? 0) + (int) ($yh['away_team']['excluded_10']['missing'] ?? 0);
-        @endphp
-        @include('matches.partials.market-summary', ['k' => 'yellows', 'label' => 'gialli attesi', 'muHome' => $ya['mu_home'], 'muAway' => $ya['mu_away'], 'muTotal' => $ya['expected_total'], 'dec' => $ydec, 'scope' => $ya['scope'] ?? null, 'rows' => $ya['total_lines']])
-        <details class="rb-more mt-3" data-testid="yellows-more"><summary>Tutte le linee e medie storiche</summary>
-        <div class="row g-3 mt-1">
-            <div class="col-12" data-testid="yellows-total-over-under">
-                <div class="card h-100">
-                    <div class="card-header py-2 small fw-semibold">Over/Under gialli totali</div>
-                    <table class="table table-sm align-middle mb-0 text-center">
-                        <thead class="table-light"><tr><th class="text-start ps-3">Linea</th><th>Over</th><th class="pe-3">Under</th></tr></thead>
-                        <tbody>
-                        @foreach($ya['total_lines'] as $line => $p)
-                            <tr data-line="{{ $line }}"><td class="text-start ps-3">{{ $line }}</td><td>{{ $pct($p['over'] * 100) }}{{ $fairSpan($p['over']) }}</td><td class="pe-3">{{ $pct($p['under'] * 100) }}{{ $fairSpan($p['under']) }}</td></tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="col-12" data-testid="yellows-team-lines">
-                <div class="card">
-                    <div class="card-header py-2 small fw-semibold">Over/Under gialli per squadra</div>
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 text-center">
-                            <thead class="table-light">
-                                <tr><th class="text-start ps-3" rowspan="2">Linea</th><th colspan="2">{{ $match->homeTeam->name }}</th><th colspan="2" class="pe-3">{{ $match->awayTeam->name }}</th></tr>
-                                <tr><th>Over</th><th>Under</th><th>Over</th><th class="pe-3">Under</th></tr>
-                            </thead>
-                            <tbody>
-                            @foreach($ya['team_lines']['home'] as $line => $h)
-                                @php $aw = $ya['team_lines']['away'][$line]; @endphp
-                                <tr data-line="{{ $line }}">
-                                    <td class="text-start ps-3">{{ $line }}</td>
-                                    <td data-yellows-side="home" data-yellows-dir="over">{{ $pct($h['over'] * 100) }}{{ $fairSpan($h['over']) }}</td>
-                                    <td data-yellows-side="home" data-yellows-dir="under">{{ $pct($h['under'] * 100) }}{{ $fairSpan($h['under']) }}</td>
-                                    <td data-yellows-side="away" data-yellows-dir="over">{{ $pct($aw['over'] * 100) }}{{ $fairSpan($aw['over']) }}</td>
-                                    <td class="pe-3" data-yellows-side="away" data-yellows-dir="under">{{ $pct($aw['under'] * 100) }}{{ $fairSpan($aw['under']) }}</td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="col-12" data-testid="yellows-history">
-                <div class="card">
-                    <div class="card-header py-2 small fw-semibold">Medie storiche cartellini gialli e falli (ultime 5 e 10 partite)</div>
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 text-center">
-                            <thead class="table-light">
-                                <tr><th class="text-start ps-3">Squadra</th><th>Finestra</th><th>Gialli ricevuti</th><th>Gialli provocati</th><th>Partite con gialli validi</th><th>Falli commessi</th><th>Falli subiti</th><th class="pe-3">Partite con falli</th></tr>
-                            </thead>
-                            <tbody>
-                            @foreach(['home' => 'home_team', 'away' => 'away_team'] as $ySide => $yKey)
-                                @php $yt = $yh[$yKey]; $yName = $ySide === 'home' ? $match->homeTeam->name : $match->awayTeam->name; @endphp
-                                <tr data-team="{{ $ySide }}" data-window="5"><td class="text-start ps-3">{{ $yName }}</td><td>Ultime 5</td><td>{{ $ydec($yt['received_5']) }}</td><td>{{ $ydec($yt['provoked_5']) }}</td><td>{{ $yt['matches_5'] }}</td><td>{{ $ydec($yt['fouls_committed_5']) }}</td><td>{{ $ydec($yt['fouls_suffered_5']) }}</td><td class="pe-3">{{ $yt['fouls_matches_5'] ?? 'n.d.' }}</td></tr>
-                                <tr data-team="{{ $ySide }}" data-window="10"><td class="text-start ps-3">{{ $yName }}</td><td>Ultime 10</td><td>{{ $ydec($yt['received_10']) }}</td><td>{{ $ydec($yt['provoked_10']) }}</td><td>{{ $yt['matches_10'] }}</td><td>{{ $ydec($yt['fouls_committed_10']) }}</td><td>{{ $ydec($yt['fouls_suffered_10']) }}</td><td class="pe-3">{{ $yt['fouls_matches_10'] ?? 'n.d.' }}</td></tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-        </details>
-        <p class="text-muted small mt-2 mb-0" data-testid="yellows-league-mean">Media della competizione in stagione (partite con gialli validi: {{ $yh['league']['matches'] }}): casa {{ $ydec($yh['league']['home_mean']) }}, trasferta {{ $ydec($yh['league']['away_mean']) }}.</p>
-        @if($yLimited)
-            <p class="text-muted small mt-2 mb-0" data-testid="yellows-limited-history">Storico limitato: le medie si basano su meno di 5 partite con gialli validi per almeno una delle due squadre, la stima è meno affidabile.</p>
-        @endif
-        @if($yExcluded > 0)
-            <p class="text-muted small mt-2 mb-0" data-testid="yellows-excluded">Nelle ultime 10 partite delle due squadre {{ $yExcluded }} partite sono escluse perché con dati dei cartellini dubbi o mancanti.</p>
-        @endif
-        <p class="text-muted small mt-2 mb-0" data-testid="yellows-note">Modello sperimentale, solo a scopo informativo: considera i gialli attribuiti ai giocatori (esclusi cartellini allo staff, rossi e punti ammonizione) e le probabilità sono stime statistiche. Le quote eque derivano dalle probabilità del modello e non sono quote bookmaker.</p>
-    @endif
-</div>
-@endif
+@include('matches.partials.analysis.pane')
 
 <!-- Quote bookmaker: from here on, bookmaker data (tab "Quote e Valore") -->
 </div>{{-- /pane analisi --}}
@@ -2465,6 +1871,10 @@
 {{-- Sidebar (Step 138): only data already stored; sections without data are omitted. Squalificati/città/capienza: no data source yet. --}}
 <aside class="col-12 col-lg-4 rb-side" data-testid="match-sidebar">
 
+@if($publicPrediction !== null)
+    @include('matches.partials.analysis.insight', ['insightPlace' => 'side'])
+@endif
+
 @if(!empty($pl['standings']))
 @php $stRows = $pl['standings']['rows']; $stPrev = 0; @endphp
 <section class="rb-sidecard" data-testid="side-standings">
@@ -2478,7 +1888,7 @@
             @php $stPrev = $r['position']; @endphp
             <tr class="{{ in_array($r['team_id'], $pl['standings']['focus'], true) ? 'is-focus' : '' }}">
                 <td>{{ $r['position'] }}</td>
-                <td><a href="{{ route('teams.show', $r['team_id']) }}" class="link-body-emphasis text-decoration-none">{{ $r['name'] }}</a></td>
+                <td><a href="{{ route('teams.show', $r['team_id']) }}" class="rb-st-team link-body-emphasis text-decoration-none">{{ $logo('teams', $r['logo'] ?? null, $r['name'], 'rb-mini') }}<span>{{ $r['name'] }}</span></a></td>
                 <td class="text-end">{{ $r['played'] }}</td>
                 <td class="text-end fw-semibold">{{ $r['points'] }}</td>
             </tr>
@@ -2512,24 +1922,53 @@
 @if($matchViewMode === 'pre_match' && isset($homeAvailability, $awayAvailability))
 <section class="rb-sidecard" data-testid="side-absences">
     <h3>Infortunati e indisponibili</h3>
-    @foreach([['name' => $match->homeTeam->name, 'av' => $homeAvailability], ['name' => $match->awayTeam->name, 'av' => $awayAvailability]] as $blk)
-    @php $av = $blk['av']; @endphp
-    <div class="{{ $loop->first ? '' : 'mt-2' }}">
-        <div class="small fw-semibold">{{ $blk['name'] }}</div>
-        @if(! $av['injuries_covered'])
-            <div class="small text-muted">Dato non ancora disponibile.</div>
-        @elseif($av['forced_absent_count'] === 0)
-            <div class="small text-muted">Nessuna assenza rilevata.</div>
-        @else
-            <ul class="list-unstyled small mb-0">
-                @foreach(array_slice($av['absentees'], 0, 6) as $a)
-                <li class="d-flex justify-content-between gap-2 border-bottom py-1"><span>{{ $availabilityPlayerNames[$a['player_id']] ?? ('Giocatore #' . $a['player_id']) }}</span><span class="text-muted text-end">{{ $a['reason'] ?? '–' }}</span></li>
+    @php
+        $absGroups = [
+            'suspended' => ['Squalificati', 'rb-abs__gi--red', '<svg viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="15" rx="2" transform="rotate(8 12 11)" fill="currentColor"/></svg>'],
+            'injured'   => ['Infortunati', 'rb-abs__gi--inj', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>'],
+            'other'     => ['Altri indisponibili', 'rb-abs__gi--oth', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M8 16L16 8"/></svg>'],
+            'doubtful'  => ['In dubbio', 'rb-abs__gi--dbt', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.5-1.5 1.2-1.5 2.3M12 17.5h.01"/></svg>'],
+        ];
+        $sideAbs = $sideAbsences ?? ['home' => null, 'away' => null];
+        $absCount = fn (?array $g) => $g === null ? null : count($g['suspended']) + count($g['injured']) + count($g['other']);
+        $initials = fn (string $n) => collect(preg_split('/\s+/', trim($n)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
+    @endphp
+    <div class="rb-abs">
+        @foreach(['home' => $match->homeTeam->name, 'away' => $match->awayTeam->name] as $absSide => $absName)
+        <input type="radio" class="rb-abs__radio" name="rb-abs-tab" id="rb-abs-{{ $absSide }}" @checked($loop->first)>
+        @endforeach
+        <div class="rb-abs__tabs" role="tablist">
+            @foreach(['home' => $match->homeTeam->name, 'away' => $match->awayTeam->name] as $absSide => $absName)
+            <label for="rb-abs-{{ $absSide }}" class="rb-abs__tab rb-abs__tab--{{ $absSide }}">{{ $logo('teams', $pl['logos'][$absSide] ?? null, $absName, 'rb-mini') }}<span>{{ $absName }}</span>@if($absCount($sideAbs[$absSide]) !== null)<b>{{ $absCount($sideAbs[$absSide]) }}</b>@endif</label>
+            @endforeach
+        </div>
+        @foreach(['home' => $match->homeTeam->name, 'away' => $match->awayTeam->name] as $absSide => $absName)
+        @php $g = $sideAbs[$absSide]; @endphp
+        <div class="rb-abs__panel rb-abs__panel--{{ $absSide }}" data-abs-team="{{ $absSide }}">
+            @if($g === null)
+                <div class="rb-abs__empty">Dato non ancora disponibile.</div>
+            @elseif($absCount($g) === 0 && $g['doubtful'] === [])
+                <div class="rb-abs__empty rb-abs__empty--ok"><span aria-hidden="true">✓</span> Nessuna assenza rilevata: rosa al completo.</div>
+            @else
+                @foreach($absGroups as $gk => [$gTitle, $gCls, $gIcon])
+                @continue($g[$gk] === [])
+                <div class="rb-abs__group" data-abs-group="{{ $gk }}">
+                    <div class="rb-abs__gt"><span class="rb-abs__gi {{ $gCls }}" aria-hidden="true">{!! $gIcon !!}</span>{{ $gTitle }}<small>{{ count($g[$gk]) }}</small></div>
+                    <ul>
+                        @foreach($g[$gk] as $pa)
+                        <li class="rb-abs__p">
+                            <span class="rb-abs__ph" aria-hidden="true">{{ $initials($pa['name']) }}@if($pa['photo'])<img src="{{ $pa['photo'] }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">@endif</span>
+                            <span class="rb-abs__who"><b title="{{ $pa['name'] }}">{{ $pa['name'] }}</b><span><span class="rb-abs__why {{ $gCls }}" title="{{ $pa['reason'] }}">{{ $pa['label'] }}</span>@if($pa['role'])<small>{{ $pa['role'] }}</small>@endif</span></span>
+                        </li>
+                        @endforeach
+                    </ul>
+                </div>
                 @endforeach
-            </ul>
-            @if(count($av['absentees']) > 6)<div class="small text-muted">+ {{ count($av['absentees']) - 6 }} altri</div>@endif
-        @endif
+            @endif
+        </div>
+        @endforeach
     </div>
-    @endforeach
+    <div class="text-muted small mt-2">Elenco fornito prima della partita; può cambiare fino al calcio d'inizio.</div>
     <a class="more d-inline-block mt-2" href="#disponibilita-rosa" data-rb-go="dettagli">Dettagli disponibilità →</a>
 </section>
 @endif
@@ -2638,7 +2077,7 @@
     activate(root.querySelector('[data-rb-tab="' + h + '"]') ? h : 'analisi');
 
     // Over/Under tables: green (Over) / red (Under) shading proportional to the displayed percentage.
-    root.querySelectorAll('table').forEach(function (t) {
+    root.querySelectorAll('table:not(.rb-pt)').forEach(function (t) {
         var heads = t.querySelectorAll('thead tr:last-child th'); var idx = {};
         var hasOU = false; if (t.querySelectorAll('thead tr').length !== 1) { return; }
         heads.forEach(function (th, i) { var x = th.textContent.trim(); if (x === 'Over' || x === 'Under') { idx[i] = x; hasOU = true; } });
@@ -2657,5 +2096,6 @@
     });
 })();
 </script>
+<script src="{{ asset('js/robetting-match.js') }}?v={{ @filemtime(public_path('js/robetting-match.js')) }}" defer></script>
 
 @endsection

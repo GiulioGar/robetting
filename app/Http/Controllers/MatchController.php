@@ -521,6 +521,8 @@ class MatchController extends Controller
 
         $standings = null;
         if ($match->kickoff_at !== null && $match->competition?->format === 'league') {
+            $crestSub = fn (string $col) => \DB::table('team_external_ids as te')->join('data_sources as ds', 'ds.id', '=', 'te.data_source_id')
+                ->where('ds.slug', 'api-football')->whereColumn('te.team_id', $col)->limit(1)->select('te.external_id');
             // One joined query; plain objects expose the same fields LeagueStandingsCalculator reads (no Eloquent hydration).
             $rows = \DB::table('matches as m')
                 ->join('teams as h', 'h.id', '=', 'm.home_team_id')
@@ -529,7 +531,11 @@ class MatchController extends Controller
                 ->where('m.season_id', $match->season_id)
                 ->where('m.status', 'finished')
                 ->where('m.kickoff_at', '<', $match->kickoff_at)
-                ->get(['m.home_team_id', 'm.away_team_id', 'm.status', 'm.home_score_ft', 'm.away_score_ft', 'h.name as home_name', 'a.name as away_name'])
+                ->select(['m.home_team_id', 'm.away_team_id', 'm.status', 'm.home_score_ft', 'm.away_score_ft', 'h.name as home_name', 'a.name as away_name'])
+                // crest ids ride along in the same query (correlated, so a team with several ids never duplicates a match row)
+                ->selectSub($crestSub('m.home_team_id'), 'home_ext')
+                ->selectSub($crestSub('m.away_team_id'), 'away_ext')
+                ->get()
                 ->map(function ($r) {
                     $r->homeTeam = (object) ['name' => $r->home_name];
                     $r->awayTeam = (object) ['name' => $r->away_name];
@@ -540,6 +546,12 @@ class MatchController extends Controller
                 $table = LeagueStandingsCalculator::calculate($rows);
                 $focus = [(int) $match->home_team_id, (int) $match->away_team_id];
                 $shown = array_values(array_filter($table, fn ($r) => $r['position'] <= 5 || in_array($r['team_id'], $focus, true)));
+                $rowLogos = [];
+                foreach ($rows as $r) {
+                    if ($r->home_ext !== null) { $rowLogos[(int) $r->home_team_id] = $r->home_ext; }
+                    if ($r->away_ext !== null) { $rowLogos[(int) $r->away_team_id] = $r->away_ext; }
+                }
+                $shown =array_map(fn ($r) => $r + ['logo' => isset($rowLogos[$r['team_id']]) ? (string) $rowLogos[$r['team_id']] : null], $shown);
                 $standings = ['rows' => $shown, 'focus' => $focus, 'total' => count($table)];
             }
         }
@@ -552,6 +564,59 @@ class MatchController extends Controller
             ],
             'standings' => $standings,
         ];
+    }
+
+    /**
+     * Sidebar "Indisponibili" (display only, never feeds a model): the forced absentees of TeamAvailabilityCalculator split
+     * into suspended / injured / other, plus the players the provider lists as doubtful ("Questionable", same certified
+     * pre-match snapshot). Each player carries name, role and photo (stored photo_url, else the API-Football picture by id).
+     *
+     * @return array{home: ?array, away: ?array}  null side = snapshot not covered
+     */
+    private function sideAbsences(FootballMatch $match, array $homeAv, array $awayAv): array
+    {
+        $doubtful = collect();
+        if ($homeAv['injuries_covered'] || $awayAv['injuries_covered']) {
+            $doubtful = \App\Models\PlayerAbsence::where('match_id', $match->id)
+                ->where('absence_type', 'Questionable')
+                ->get(['player_id', 'team_id', 'reason']);
+        }
+        $ids = collect($homeAv['absentees'])->merge($awayAv['absentees'])->pluck('player_id')->merge($doubtful->pluck('player_id'))->unique()->values();
+        $players = $ids->isEmpty() ? collect() : Player::whereIn('id', $ids)->get(['id', 'name', 'position', 'photo_url'])->keyBy('id');
+        $apiIds = $ids->isEmpty() ? collect() : \DB::table('player_external_ids as p')
+            ->join('data_sources as d', 'd.id', '=', 'p.data_source_id')
+            ->where('d.slug', 'api-football')->whereIn('p.player_id', $ids)
+            ->pluck('p.external_id', 'p.player_id');
+        $roles = ['Goalkeeper' => 'Portiere', 'Defender' => 'Difensore', 'Midfielder' => 'Centrocampista', 'Attacker' => 'Attaccante'];
+        $card = function (int $playerId, ?string $reason) use ($players, $apiIds, $roles) {
+            $p = $players[$playerId] ?? null;
+            $photo = $p?->photo_url ?: (isset($apiIds[$playerId]) ? 'https://media.api-sports.io/football/players/' . (int) $apiIds[$playerId] . '.png' : null);
+
+            return ['player_id' => $playerId, 'name' => $p?->name ?? ('Giocatore #' . $playerId), 'role' => $roles[$p?->position ?? ''] ?? null,
+                'photo' => $photo, 'reason' => $reason] + \App\Services\Matches\AbsenceReasonLabel::describe($reason);
+        };
+
+        $out = [];
+        foreach (['home' => [$homeAv, (int) $match->home_team_id], 'away' => [$awayAv, (int) $match->away_team_id]] as $side => [$av, $teamId]) {
+            if (! $av['injuries_covered']) {
+                $out[$side] = null;
+                continue;
+            }
+            $groups = ['suspended' => [], 'injured' => [], 'other' => [], 'doubtful' => []];
+            foreach ($av['absentees'] as $a) {
+                $c = $card((int) $a['player_id'], $a['reason']);
+                $groups[$c['group']][] = $c;
+            }
+            $outIds = array_column($av['absentees'], 'player_id');
+            foreach ($doubtful->where('team_id', $teamId) as $d) {
+                if (! in_array((int) $d->player_id, $outIds, true)) {
+                    $groups['doubtful'][] = $card((int) $d->player_id, $d->reason);
+                }
+            }
+            $out[$side] = $groups;
+        }
+
+        return $out;
     }
 
     /**
@@ -943,6 +1008,7 @@ class MatchController extends Controller
         $availabilityPlayerNames = $availabilityPlayerIds->isEmpty()
             ? collect()
             : Player::whereIn('id', $availabilityPlayerIds)->pluck('name', 'id');
+        $sideAbsences = $this->sideAbsences($match, $homeAvailability, $awayAvailability);
 
         $homeAbsenceImpact = TeamAbsenceImpactCalculator::calculateForMatch($match, $match->home_team_id);
         $awayAbsenceImpact = TeamAbsenceImpactCalculator::calculateForMatch($match, $match->away_team_id);
@@ -1071,6 +1137,7 @@ class MatchController extends Controller
             'homeAvailability'         => $homeAvailability,
             'awayAvailability'         => $awayAvailability,
             'availabilityPlayerNames'  => $availabilityPlayerNames,
+            'sideAbsences'             => $sideAbsences,
             'homeAbsenceImpact'        => $homeAbsenceImpact,
             'awayAbsenceImpact'        => $awayAbsenceImpact,
             'homeRecentHomeAnalytics'  => $homeRecentHomeAnalytics,

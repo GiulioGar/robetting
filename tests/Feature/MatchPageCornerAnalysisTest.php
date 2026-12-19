@@ -115,8 +115,8 @@ class MatchPageCornerAnalysisTest extends TestCase
         $html = $this->get(route('matches.show', $match))->assertOk()->getContent();
         $this->assertStringContainsString('data-testid="corner-limited-history"', $html);
         $this->assertStringContainsString('data-testid="overview-limited-corner"', $html);
-        // highlights and overview: 'q. 1.63 / 2.58' and 'q. equa 1.63' (dot), never a comma
-        $this->assertMatchesRegularExpression('/q\. \d\.\d{2} \/ \d\.\d{2}/', $html);
+        // every fair odd is 'q. equa 1.63' (dot), never a comma
+        $this->assertMatchesRegularExpression('/q\. equa \d\.\d{2}/', $html);
         $this->assertDoesNotMatchRegularExpression('/q\. (equa )?\d,\d{2}/', $html);
 
         $enough = $this->availableResult();

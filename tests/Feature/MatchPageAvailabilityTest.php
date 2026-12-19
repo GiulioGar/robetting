@@ -103,6 +103,38 @@ class MatchPageAvailabilityTest extends TestCase
         $this->assertStringContainsString('U_NULL_NO_MEMBERSHIP_EVIDENCE', $homeBlock);
     }
 
+    public function test_sidebar_groups_players_by_reason_with_italian_labels_roles_and_photos(): void
+    {
+        $m = $this->fixture(Carbon::now()->subHour());
+        $inj = $this->absence($m, $this->home, 'Anguissa Home', 'Knee Injury');
+        $inj->forceFill(['position' => 'Midfielder'])->save();
+        $sus = $this->absence($m, $this->home, 'Rrahmani Home', 'Red Card');
+        \DB::table('player_external_ids')->insert(['player_id' => $sus->id, 'data_source_id' => $this->ds->id, 'external_id' => '4711', 'created_at' => now(), 'updated_at' => now()]);
+        $doubt = Player::create(['name' => 'Politano Home', 'photo_url' => 'https://media.api-sports.io/football/players/99.png']);
+        PlayerAbsence::create(['match_id' => $m->id, 'player_id' => $doubt->id, 'team_id' => $this->home->id, 'data_source_id' => $this->ds->id,
+            'absence_type' => 'Questionable', 'reason' => 'Muscle Injury']);
+
+        $response = $this->page($m)->assertOk();
+        $side = $response->viewData('sideAbsences');
+        $this->assertSame(['Rrahmani Home'], array_column($side['home']['suspended'], 'name'));
+        $this->assertSame(['Anguissa Home'], array_column($side['home']['injured'], 'name'));
+        $this->assertSame(['Politano Home'], array_column($side['home']['doubtful'], 'name'));   // doubtful: shown, never counted as absent
+        $this->assertSame([], $side['away']['injured']);
+
+        $html = $response->getContent();
+        $block = substr($html, strpos($html, 'data-testid="side-absences"'));
+        $block = substr($block, 0, strpos($block, 'data-testid="side-info"'));
+        $this->assertStringContainsString('data-abs-group="suspended"', $block);
+        $this->assertStringContainsString('Squalificati', $block);
+        $this->assertStringContainsString('Espulsione', $block);
+        $this->assertStringContainsString('Infortunio al ginocchio', $block);
+        $this->assertStringContainsString('Centrocampista', $block);
+        $this->assertStringContainsString('In dubbio', $block);
+        $this->assertStringContainsString('https://media.api-sports.io/football/players/4711.png', $block);   // from the API id
+        $this->assertStringContainsString('https://media.api-sports.io/football/players/99.png', $block);     // stored photo wins
+        $this->assertStringContainsString('rosa al completo', $block);                                          // away: nobody out
+    }
+
     public function test_covered_fixture_without_absentees_says_so(): void
     {
         $m = $this->fixture(Carbon::now()->subHour());

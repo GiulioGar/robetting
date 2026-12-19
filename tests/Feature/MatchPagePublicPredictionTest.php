@@ -283,6 +283,30 @@ class MatchPagePublicPredictionTest extends TestCase
         $response->assertSee('Pronostico Robetting');
     }
 
+    public function test_redesigned_analysis_tab_shows_the_insight_and_the_reading_guide_and_no_overview(): void
+    {
+        $match = $this->createMatch();
+        $this->mockBase($match->id);
+        $this->mockCompare(true);
+
+        $response = $this->get(route('matches.show', $match))->assertOk();
+        $html = $response->getContent();
+        $block = $this->publicBlock($html);
+        $gm = $response->viewData('goalMarkets');
+        $expected = \App\Services\Matches\MatchInsightBuilder::build($match->homeTeam->name, $match->awayTeam->name,
+            ['home' => self::V2['probability_home'], 'draw' => self::V2['probability_draw'], 'away' => self::V2['probability_away']],
+            ['over25' => $gm['total_goals']['2.5']['over'] ?? null, 'btts' => $gm['btts']['yes'] ?? null]);
+
+        $this->assertStringContainsString('data-testid="match-insight"', $html);   // top of the sidebar on large screens
+        $this->assertStringContainsString('">' . e($expected[0]) . '</li>', $html);
+        $this->assertLessThan(strpos($html, 'data-testid="side-standings"') ?: PHP_INT_MAX, strpos($html, 'data-testid="match-insight"'));   // above the standings
+        $this->assertStringContainsString('non è un consiglio di gioco', $block);
+        $this->assertStringContainsString('data-testid="reading-guide"', $html);
+        $this->assertStringNotContainsString('data-testid="stats-overview"', $html);   // the old overview repeated the family blocks
+        $this->assertStringContainsString('css/robetting-match.css', $html);
+        $this->assertStringContainsString('js/robetting-match.js', $html);
+    }
+
     public function test_F_finished_match_has_no_prediction_block(): void
     {
         $match = $this->createMatch('finished', future: false);
