@@ -172,6 +172,26 @@
     .rb-tip dl { display: grid; grid-template-columns: 1fr auto; gap: .15rem .75rem; margin: 0 0 .45rem; }
     .rb-tip dt { font-weight: 400; color: #b9d3c6; } .rb-tip dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
     .rb-tip p { margin: 0; font-size: .7rem; color: #b9d3c6; }
+    /* "Cosa significa VALUE" help: small round trigger next to "quota media" (desktop header) or in the competition head (phones) */
+    .rb-vh { display: inline-flex; align-items: center; gap: .25rem; margin-left: .3rem; vertical-align: -1px; color: #7b8c84; cursor: help; border-radius: 999px; letter-spacing: 0; text-transform: none; transition: color .12s ease; }
+    .rb-vh:hover, .rb-vh[aria-expanded="true"] { color: #16804A; }
+    .rb-vh:focus-visible { outline: 2px solid #16804A; outline-offset: 2px; }
+    .rb-vh--phone { display: none; flex: none; white-space: nowrap; margin-left: .25rem; padding: .12rem .45rem; border: 1px solid #d5e3dc; font-size: .68rem; font-weight: 600; cursor: pointer; }
+    @container (max-width: 46rem) { .rb-vh--phone { display: inline-flex; } }
+    .rb-tip--help { width: min(21rem, calc(100vw - 1rem)); padding: .75rem .85rem .8rem; display: grid; gap: .55rem; }
+    .rb-tip--help .rb-vh__title { display: flex; align-items: center; gap: .4rem; color: #fff; font-size: .86rem; font-weight: 700; }
+    .rb-tip--help .rb-vh__text { color: #d6e7de; font-size: .76rem; line-height: 1.45; }
+    .rb-tip--help .rb-vh__text b { color: #fff; }
+    .rb-tip--help .rb-vh__ex { display: grid; gap: .3rem; padding: .45rem .55rem; border-radius: .45rem; background: rgba(255,255,255,.07); }
+    .rb-tip--help .rb-vh__ex-lbl { font-size: .6rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #8fb3a2; }
+    .rb-tip--help .rb-vh__ex-row { display: flex; align-items: center; justify-content: space-between; gap: .35rem; }
+    .rb-tip--help .rb-vh__ex-row > span { display: grid; text-align: center; }
+    .rb-tip--help .rb-vh__ex-row small { font-size: .6rem; color: #8fb3a2; white-space: nowrap; }
+    .rb-tip--help .rb-vh__ex-row b { color: #fff; font-size: .86rem; font-variant-numeric: tabular-nums; }
+    .rb-tip--help .rb-vh__ex-row i { font-style: normal; color: #8fb3a2; font-size: .7rem; }
+    .rb-tip--help .rb-vh__ex-row .is-value b { color: #7fe0a8; }
+    .rb-tip--help .rb-vh__warn { padding-left: .55rem; border-left: 3px solid #f2c200; color: #d6e7de; font-size: .72rem; line-height: 1.4; }
+    .rb-tip--help .rb-vh__warn b { color: #fff; }
     .rb-mk { display: grid; gap: .45rem; margin: 0 0 1rem; padding: .55rem .85rem .6rem; background: #fff; border: 1px solid #cfdcd5; border-radius: .75rem; box-shadow: 0 1px 3px rgba(20,57,43,.08); }
     .rb-mk__row { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .9rem; min-width: 0; }
     .rb-mk__title { margin: 0; font-size: .88rem; font-weight: 700; line-height: 1.2; color: var(--rb-green); }
@@ -574,8 +594,10 @@
 
 <script src="{{ asset('js/robetting-calendar.js') }}?v={{ @filemtime(public_path('js/robetting-calendar.js')) }}" defer></script>
 <script src="{{ asset('js/robetting-market-sticky.js') }}?v={{ @filemtime(public_path('js/robetting-market-sticky.js')) }}" defer></script>
-@if(($oddsObservatory ?? null) !== null)
+@if(($oddsObservatory ?? null) !== null || ! empty($valueComparison))
 <script src="{{ asset('js/robetting-value-tip.js') }}?v={{ @filemtime(public_path('js/robetting-value-tip.js')) }}" defer></script>
+@endif
+@if(($oddsObservatory ?? null) !== null)
 <script src="{{ asset('js/robetting-odds.js') }}?v={{ @filemtime(public_path('js/robetting-odds.js')) }}" defer></script>
 @endif
 

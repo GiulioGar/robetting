@@ -408,7 +408,29 @@ class HomeValueComparisonTest extends TestCase
         $this->assertStringContainsString('Quota equa teorica', $card);
         $this->assertStringContainsString('Probabilità implicita della quota media', $card);
         $this->assertStringContainsString('Bookmaker validi', $card);
-        $this->assertStringContainsString('non ancora validato come vantaggio reale sul mercato', $card);
+        $this->assertStringContainsString('Confronto teorico, non un consiglio di gioco.', $card);
+    }
+
+    public function test_the_value_help_is_shown_once_per_competition_with_comparisons_and_states_it_is_not_advice(): void
+    {
+        $m = $this->match();
+        $this->prediction($m);
+        $this->fiveBookmakers($m);
+        $html = $this->html();
+        $group = substr($html, strpos($html, 'data-testid="home-group"'));
+        $head = substr($group, 0, strpos($group, 'data-testid="home-match"'));
+
+        // one trigger in the shared header (desktop/tablet) and one in the competition head (phones), never inside a match card
+        $this->assertSame(2, substr_count($head, 'data-testid="home-value-help"'));
+        $this->assertSame(1, substr_count($head, 'rb-vh rb-vh--phone'));
+        $this->assertStringNotContainsString('home-value-help', $this->card($html, $m));
+        $this->assertMatchesRegularExpression('~Probabilità 1X2 <small>· quota media</small><span class="rb-vh "[^>]*role="button" tabindex="0"[^>]*aria-label="Cosa significa VALUE"~', $head);
+        $this->assertStringContainsString('<b>Non è un consiglio di gioco.</b>', $head);
+        $this->assertStringContainsString('quota media dei bookmaker', $head);
+        $this->assertStringContainsString('js/robetting-value-tip.js', $html);
+
+        config(['value-comparison.enabled' => false]);
+        $this->assertStringNotContainsString('home-value-help', $this->html());
     }
 
     public function test_without_enough_bookmakers_the_card_is_unchanged_and_invents_nothing(): void

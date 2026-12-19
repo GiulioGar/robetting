@@ -17,6 +17,6 @@
             <dt>EV teorico</dt><dd>{{ $ev }}</dd>
             <dt>Bookmaker validi</dt><dd>{{ $s['bookmakers'] }}</dd>
         </dl>
-        <p>Confronto matematico teorico basato sulle probabilità del modello ROBETTING, non ancora validato come vantaggio reale sul mercato. La quota media non è una quota necessariamente ottenibile.</p>
+        <p><b>Confronto teorico, non un consiglio di gioco.</b> Il modello può sbagliare e la quota media non è per forza disponibile presso un singolo bookmaker.</p>
     </span>
 </span>

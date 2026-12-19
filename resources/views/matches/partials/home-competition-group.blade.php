@@ -26,6 +26,7 @@
         {{ $logo('leagues', $logoIds['competitions'][$comp->id] ?? null, $competitionName) }}
         <a href="{{ route('competitions.show', ['competition' => $comp->slug]) }}">{{ $competitionName }}</a>
         <span class="rb-group__count">{{ $dayMatches->count() }} {{ $dayMatches->count() === 1 ? 'partita' : 'partite' }}</span>
+        @if($anyX2 || $anyOu)@include('matches.partials.home-value-help', ['class' => 'rb-vh--phone', 'text' => 'VALUE'])@endif
     </div>
     @foreach($dayMatches as $match)
     @php
@@ -57,7 +58,7 @@
         $tl = $isFinished ? (($finishedTimeline ?? [])[$match->id] ?? null) : null;
     @endphp
     @if($match->id === $headerBeforeId)
-    <div class="rb-cols" data-testid="home-cols"><span class="rb-cols__mk"><span class="rb-cols__x12" aria-hidden="true"><span class="rb-cols__label">Probabilità 1X2{!! $anyX2 ? ' <small>· quota media</small>' : '' !!}</span>@if($uefaExtended)<span class="rb-cols__flags" data-testid="home-cols-flags-x12"><span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione">Sperimentale</span></span>@endif</span><span class="rb-cols__market" aria-hidden="true"><span class="rb-cols__label">{{ $mktHead }}{!! $anyOu ? ' <small>· quota media</small>' : '' !!}</span>@if($commonExp)<span class="rb-cols__flags" data-testid="home-cols-flags"><span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello sperimentale: stima statistica a solo scopo informativo, non una raccomandazione.">Sperimentale</span>@if($commonOos)<span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione.">Fuori campione</span>@endif</span>@endif</span></span></div>
+    <div class="rb-cols" data-testid="home-cols"><span class="rb-cols__mk"><span class="rb-cols__x12"{!! $anyX2 ? '' : ' aria-hidden="true"' !!}><span class="rb-cols__label">Probabilità 1X2{!! $anyX2 ? ' <small>· quota media</small>' : '' !!}@if($anyX2)@include('matches.partials.home-value-help')@endif</span>@if($uefaExtended)<span class="rb-cols__flags" data-testid="home-cols-flags-x12"><span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione">Sperimentale</span></span>@endif</span><span class="rb-cols__market"{!! $anyOu && ! $anyX2 ? '' : ' aria-hidden="true"' !!}><span class="rb-cols__label">{{ $mktHead }}{!! $anyOu ? ' <small>· quota media</small>' : '' !!}@if($anyOu && ! $anyX2)@include('matches.partials.home-value-help')@endif</span>@if($commonExp)<span class="rb-cols__flags" data-testid="home-cols-flags"><span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello sperimentale: stima statistica a solo scopo informativo, non una raccomandazione.">Sperimentale</span>@if($commonOos)<span class="rb-mkt__tag rb-mkt__tag--exp" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione.">Fuori campione</span>@endif</span>@endif</span></span></div>
     @endif
     <a href="{{ route('matches.show', $match) }}" target="_blank" rel="noopener noreferrer" class="rb-row {{ $isFinished ? 'rb-row--finished' : '' }}{{ $vc !== null ? ' rb-row--cmp' : '' }}" data-testid="home-match" data-status="{{ $match->status }}">
         <div class="rb-row__when">
