@@ -292,13 +292,20 @@ class MatchPagePublicPredictionTest extends TestCase
         $response = $this->get(route('matches.show', $match))->assertOk();
         $html = $response->getContent();
         $block = $this->publicBlock($html);
+        $insight = $response->viewData('matchInsight');
         $gm = $response->viewData('goalMarkets');
-        $expected = \App\Services\Matches\MatchInsightBuilder::build($match->homeTeam->name, $match->awayTeam->name,
-            ['home' => self::V2['probability_home'], 'draw' => self::V2['probability_draw'], 'away' => self::V2['probability_away']],
-            ['over25' => $gm['total_goals']['2.5']['over'] ?? null, 'btts' => $gm['btts']['yes'] ?? null]);
+        // the controller feeds the builder the same prediction / goal markets shown on the page
+        $this->assertSame(\App\Services\Matches\MatchInsightBuilder::build([
+            'home' => $match->homeTeam->name, 'away' => $match->awayTeam->name,
+            'x12' => ['home' => self::V2['probability_home'], 'draw' => self::V2['probability_draw'], 'away' => self::V2['probability_away']],
+            'over25' => $gm['total_goals']['2.5']['over'] ?? null, 'btts' => $gm['btts']['yes'] ?? null,
+        ])['headline'], $insight['headline']);
+        foreach ($insight['signals'] as $sig) {
+            $this->assertStringContainsString('data-signal="' . $sig['key'] . '"', $html);
+        }
 
         $this->assertStringContainsString('data-testid="match-insight"', $html);   // top of the sidebar on large screens
-        $this->assertStringContainsString('">' . e($expected[0]) . '</li>', $html);
+        $this->assertStringContainsString('data-insight="headline">' . e($insight['headline']) . '</p>', $html);
         $this->assertLessThan(strpos($html, 'data-testid="side-standings"') ?: PHP_INT_MAX, strpos($html, 'data-testid="match-insight"'));   // above the standings
         $this->assertStringContainsString('non è un consiglio di gioco', $block);
         $this->assertStringContainsString('data-testid="reading-guide"', $html);

@@ -1920,7 +1920,7 @@
 @endif
 
 @if($matchViewMode === 'pre_match' && isset($homeAvailability, $awayAvailability))
-<section class="rb-sidecard" data-testid="side-absences">
+<section class="rb-sidecard" id="rb-side-absences" data-testid="side-absences">
     <h3>Infortunati e indisponibili</h3>
     @php
         $absGroups = [

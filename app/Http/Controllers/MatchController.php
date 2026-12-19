@@ -489,6 +489,7 @@ class MatchController extends Controller
 
         $data['formLevels'] = $this->formLevels($match);
         $data['pageLayout'] = $this->pageLayoutData($match);
+        $data['matchInsight'] = $this->matchInsight($match, $data);
 
         return view('matches.show', $data);
     }
@@ -564,6 +565,59 @@ class MatchController extends Controller
             ],
             'standings' => $standings,
         ];
+    }
+
+    /**
+     * "Il nostro insight" (display only): gathers the numbers the page already computed and lets MatchInsightBuilder pick the
+     * headline and the most notable signals. Only with a public prediction (pre-match); nothing is queried here.
+     */
+    private function matchInsight(FootballMatch $match, array $data): ?array
+    {
+        $pp = $data['publicPrediction'] ?? null;
+        if ($pp === null) {
+            return null;
+        }
+        $families = [];
+        foreach (['corner' => 'cornerAnalysis', 'sot' => 'sotAnalysis', 'fouls' => 'foulsAnalysis', 'yellows' => 'yellowsAnalysis'] as $k => $var) {
+            $an = $data[$var] ?? null;
+            if (! empty($an['available']) && isset($an['expected_total'])) {
+                $families[$k] = (float) $an['expected_total'];
+            }
+        }
+        $form = [];
+        foreach (['home', 'away'] as $side) {
+            $f = $data['formLevels'][$side] ?? null;
+            $form[$side] = ($f['available'] ?? false) && (int) ($f['matches'] ?? 0) >= 5 ? (int) $f['points'] : null;
+        }
+        $venue = $data['awayRecentAwayAnalytics'] ?? null;
+        $absences = [];
+        foreach (['home', 'away'] as $side) {
+            $g = $data['sideAbsences'][$side] ?? null;
+            $absences[$side] = $g === null ? null
+                : ['out' => count($g['suspended']) + count($g['injured']) + count($g['other']), 'suspended' => count($g['suspended'])];
+        }
+        $h2h = collect($data['h2hMatches'] ?? [])->take(5);
+        $schedule = [];
+        foreach (['home' => 'homeScheduleLoad', 'away' => 'awayScheduleLoad'] as $side => $var) {
+            $s = $data[$var] ?? null;
+            $schedule[$side] = $s === null ? null : ['rest_days' => $s['rest_days'] ?? null, 'm14' => $s['matches_last_14_days'] ?? null];
+        }
+
+        return \App\Services\Matches\MatchInsightBuilder::build([
+            'home' => $match->homeTeam->name,
+            'away' => $match->awayTeam->name,
+            'x12' => ['home' => (float) $pp['probability_home'], 'draw' => (float) $pp['probability_draw'], 'away' => (float) $pp['probability_away']],
+            'over25' => $data['goalMarkets']['total_goals']['2.5']['over'] ?? null,
+            'btts' => $data['goalMarkets']['btts']['yes'] ?? null,
+            'families' => $families,
+            'form' => $form,
+            'away_venue_wins' => $venue !== null && (int) ($venue['matches_played'] ?? 0) >= 5 ? (int) $venue['wins'] : null,
+            'absences' => $absences,
+            'h2h' => ['n' => $h2h->count(),
+                'over' => $h2h->filter(fn ($m) => $m->home_score_ft + $m->away_score_ft >= 3)->count(),
+                'btts' => $h2h->filter(fn ($m) => $m->home_score_ft > 0 && $m->away_score_ft > 0)->count()],
+            'schedule' => $schedule,
+        ]);
     }
 
     /**
