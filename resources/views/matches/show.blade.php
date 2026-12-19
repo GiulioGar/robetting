@@ -1973,17 +1973,50 @@
 </section>
 @endif
 
-<section class="rb-sidecard" data-testid="side-info">
-    <h3>Info partita</h3>
-    <dl>
-        <div><dt>Competizione</dt><dd>{{ $match->competition->name }}</dd></div>
-        <div><dt>Stagione</dt><dd>{{ $match->season->name }}</dd></div>
-        @if($match->matchday)<div><dt>Giornata</dt><dd>{{ $match->matchday }}</dd></div>@elseif($match->round)<div><dt>Turno</dt><dd>{{ $match->round }}</dd></div>@endif
-        @if($kickoffIt)<div><dt>Data</dt><dd>{{ ucfirst($kickoffIt->translatedFormat('l j F Y')) }}</dd></div><div><dt>Orario</dt><dd>{{ $kickoffIt->format('H:i') }}</dd></div>@endif
-        @if($match->venue_name)<div><dt>Stadio</dt><dd>{{ $match->venue_name }}</dd></div>@endif
-        <div><dt>Stato</dt><dd>{{ $statusBadge[1] }}</dd></div>
-    </dl>
+{{-- "Quote principali": mean bookmaker odds (market information only — no fair odd, no VALUE: the comparison lives in Quote e Valore). --}}
+@if(!empty($mainQuotes))
+@php
+    $mqRows = [
+        'x12'  => ['Esito finale', ['home' => '1', 'draw' => 'X', 'away' => '2']],
+        'ou25' => ['Gol 2,5', ['over' => 'Over', 'under' => 'Under']],
+        'btts' => ['Entrambe segnano', ['yes' => 'Goal', 'no' => 'NoGoal']],
+    ];
+    $mqSeen = collect($mainQuotes)->filter()->pluck('fetched_at')->filter()->max();
+    $mqCounts = collect($mainQuotes)->filter()->pluck('bookmakers');
+    $mqBooks = $mqCounts->min() === $mqCounts->max() ? (string) $mqCounts->max() : $mqCounts->min() . '–' . $mqCounts->max();
+@endphp
+<section class="rb-sidecard rb-mq" data-testid="side-quotes">
+    <div class="rb-mq__head">
+        <span class="rb-mq__ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 5v12" stroke-dasharray="2 2"/></svg></span>
+        <div class="rb-mq__ttl"><h3>Quote principali</h3><span>Quota media dei bookmaker</span></div>
+        @if($mqSeen)<span class="rb-mq__live" title="Ultimo aggiornamento delle quote"><i aria-hidden="true"></i>{{ \Illuminate\Support\Carbon::parse($mqSeen, 'UTC')->setTimezone('Europe/Rome')->format('H:i') }}</span>@endif
+    </div>
+    <div class="rb-mq__body">
+    @foreach($mqRows as $mqKey => [$mqTitle, $mqOutcomes])
+    @continue(empty($mainQuotes[$mqKey]))
+    @php
+        $mqOdds = $mainQuotes[$mqKey]['odds'];
+        $mqFav = array_keys($mqOdds, min($mqOdds))[0];
+        $mqInv = array_map(fn ($o) => 1 / $o, $mqOdds);
+        $mqSum = array_sum($mqInv);
+    @endphp
+    <div class="rb-mq__row" data-quotes="{{ $mqKey }}" style="--r: {{ $loop->index }}">
+        <div class="rb-mq__t">{{ $mqTitle }}</div>
+        <div class="rb-mq__cells rb-mq__cells--{{ count($mqOutcomes) }}">
+            @foreach($mqOutcomes as $mqOut => $mqLbl)
+            <div class="rb-mq__c rb-mq__c--{{ $loop->index }}{{ $mqOut === $mqFav ? ' is-fav' : '' }}" @if($mqOut === $mqFav) title="Esito più quotato dai bookmaker (quota più bassa)" @endif>
+                <span>{{ $mqLbl }}@if($mqOut === $mqFav)<em aria-label="favorito dai bookmaker">★</em>@endif</span><b data-count data-quote="{{ $mqOut }}">{{ number_format($mqOdds[$mqOut], 2) }}</b>
+            </div>
+            @endforeach
+        </div>
+        <div class="rb-mq__split" aria-hidden="true">@foreach($mqOutcomes as $mqOut => $mqLbl)<i class="rb-mq__seg--{{ $loop->index }}" style="flex-basis: {{ number_format($mqInv[$mqOut] / $mqSum * 100, 1, '.', '') }}%"></i>@endforeach</div>
+    </div>
+    @endforeach
+    <div class="rb-mq__meta">Media di {{ $mqBooks }} bookmaker · la barra mostra come i bookmaker dividono le possibilità tra gli esiti.</div>
+    <a class="rb-mq__all" href="#confronto-bookmaker" data-rb-go="quote">Tutte le quote <span aria-hidden="true">→</span></a>
+    </div>
 </section>
+@endif
 
 @if($matchViewMode === 'pre_match' && isset($h2hMatches) && count($h2hMatches) > 0)
 <section class="rb-sidecard" data-testid="side-h2h">

@@ -123,7 +123,7 @@ class MatchPageAvailabilityTest extends TestCase
 
         $html = $response->getContent();
         $block = substr($html, strpos($html, 'data-testid="side-absences"'));
-        $block = substr($block, 0, strpos($block, 'data-testid="side-info"'));
+        $block = substr($block, 0, strpos($block, 'Dettagli disponibilit'));
         $this->assertStringContainsString('data-abs-group="suspended"', $block);
         $this->assertStringContainsString('Squalificati', $block);
         $this->assertStringContainsString('Espulsione', $block);

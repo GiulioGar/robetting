@@ -96,6 +96,59 @@ final class HomeValueComparison
     }
 
     /**
+     * Match page sidebar "Quote principali" (market information only: no ROBETTING probability, no fair odd, no VALUE). Mean bookmaker odd
+     * of 1X2, Over/Under 2.5 and BTTS for ONE scheduled, not yet started match, with exactly the same validity rules as the home (latest
+     * observation per bookmaker, freshness / coherence via HomeOddsObservatory, at least `min_bookmakers`). Not tied to the VALUE feature
+     * flag nor to the model scope: it shows quotes, not a comparison.
+     *
+     * @return array{x12: ?array, ou25: ?array, btts: ?array}|null  each market: [odds: outcome => mean odd, bookmakers: int, fetched_at: ?string]
+     */
+    public function mainQuotes(FootballMatch $match, ?CarbonInterface $now = null): ?array
+    {
+        $now = ($now ?? Carbon::now())->copy();
+        if ($match->status !== 'scheduled' || $match->kickoff_at === null || $match->kickoff_at->lte($now)) {
+            return null;
+        }
+        $id = (int) $match->id;
+        $kickoff = [$id => $match->kickoff_at->copy()->utc()->format('Y-m-d H:i:s')];
+        $this->seen = [];
+        $markets = [
+            'x12'  => [$this->oneX2Quotes([$id], $kickoff, $now)[$id] ?? [], '1x2'],
+            'ou25' => [$this->twoWayQuotes([$id], $kickoff, 'total_goals', 2.5, ['over', 'under'], $now)[$id] ?? [], 'total_goals'],
+            'btts' => [$this->twoWayQuotes([$id], $kickoff, 'btts', null, ['yes', 'no'], $now)[$id] ?? [], 'btts'],
+        ];
+        $min = max(1, (int) config('value-comparison.min_bookmakers'));
+        $out = [];
+        foreach ($markets as $key => [$quotes, $seenKey]) {
+            if (count($quotes) < $min) {
+                $out[$key] = null;
+                continue;
+            }
+            $odds = [];
+            foreach (array_keys($quotes[0]) as $outcome) {
+                $sum = '0';
+                foreach ($quotes as $q) {
+                    $sum = bcadd($sum, $q[$outcome], 8);
+                }
+                $odds[$outcome] = (float) bcdiv($sum, (string) count($quotes), self::SCALE);
+            }
+            $out[$key] = ['odds' => $odds, 'bookmakers' => count($quotes), 'fetched_at' => $this->seen[$seenKey][$id] ?? null];
+        }
+
+        return array_filter($out) === [] ? null : $out;
+    }
+
+    /** @var array<string, array<int, string>> market => match id => latest fetched_at of the accepted observations (mainQuotes only) */
+    private array $seen = [];
+
+    private function see(string $market, int $matchId, ?string $fetchedAt): void
+    {
+        if ($fetchedAt !== null && strcmp($fetchedAt, $this->seen[$market][$matchId] ?? '') > 0) {
+            $this->seen[$market][$matchId] = $fetchedAt;
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $probabilities  outcome => ROBETTING probability
      * @param  list<array<string, string>>  $quotes  one entry per valid bookmaker: outcome => odd (decimal string)
      * @return array<string, array<string, mixed>>|null  null when there are fewer valid bookmakers than the minimum or an unusable probability
@@ -165,6 +218,7 @@ final class HomeValueComparison
                 continue;
             }
             $out[(int) $r->match_id][(int) $r->bookmaker_id] = ['home' => $this->odd($r->home_odd), 'draw' => $this->odd($r->draw_odd), 'away' => $this->odd($r->away_odd)];
+            $this->see('1x2', (int) $r->match_id, $r->fetched_at === null ? null : (string) $r->fetched_at);
         }
 
         return array_map('array_values', $out);
@@ -210,6 +264,7 @@ final class HomeValueComparison
                 continue;
             }
             $out[(int) $first->match_id][(int) $first->bookmaker_id] = [$sides[0] => $this->odd($over->first()->odd), $sides[1] => $this->odd($under->first()->odd)];
+            $this->see($market, (int) $first->match_id, $first->fetched_at === null ? null : (string) $first->fetched_at);
         }
 
         return array_map('array_values', $out);

@@ -490,6 +490,8 @@ class MatchController extends Controller
         $data['formLevels'] = $this->formLevels($match);
         $data['pageLayout'] = $this->pageLayoutData($match);
         $data['matchInsight'] = $this->matchInsight($match, $data);
+        // Sidebar "Quote principali": mean bookmaker odds only (market information, no fair odd / VALUE next to them).
+        $data['mainQuotes'] = $matchViewMode === 'pre_match' ? app(HomeValueComparison::class)->mainQuotes($match) : null;
 
         return view('matches.show', $data);
     }

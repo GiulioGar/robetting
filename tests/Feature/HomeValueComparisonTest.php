@@ -329,6 +329,67 @@ class HomeValueComparisonTest extends TestCase
         $this->assertSame([], $this->build($m));
     }
 
+    // ── match page sidebar "Quote principali": mean odds only ───────────────────────────────────────────────────────────────────────────────
+
+    public function test_main_quotes_are_the_mean_odds_of_the_valid_bookmakers_per_market(): void
+    {
+        $m = $this->match();
+        foreach ([[2.00, 3.40, 3.60], [2.20, 3.30, 3.40], [2.10, 3.50, 3.50], [2.00, 3.40, 3.80], [2.20, 3.40, 3.70]] as $i => [$h, $d, $a]) {
+            $this->oneX2($m, $i + 1, ['home_odd' => $h, 'draw_odd' => $d, 'away_odd' => $a], 30 + $i);
+            $this->ou($m, $i + 1, 2.5, 1.80 + $i * 0.05, 2.00);
+            $this->ou($m, $i + 1, 3.5, 2.90, 1.40);                       // another line: never mixed in
+        }
+        $this->btts($m, 1);                                                // a single bookmaker: below the minimum
+
+        $q = app(HomeValueComparison::class)->mainQuotes($m);
+        $this->assertEqualsWithDelta(2.10, $q['x12']['odds']['home'], 1e-9);
+        $this->assertEqualsWithDelta(3.40, $q['x12']['odds']['draw'], 1e-9);
+        $this->assertEqualsWithDelta(3.60, $q['x12']['odds']['away'], 1e-9);
+        $this->assertSame(5, $q['x12']['bookmakers']);
+        $this->assertSame(Carbon::now()->subMinutes(30)->format('Y-m-d H:i:s'), Carbon::parse($q['x12']['fetched_at'])->format('Y-m-d H:i:s'));   // latest accepted observation
+        $this->assertEqualsWithDelta(1.90, $q['ou25']['odds']['over'], 1e-9);
+        $this->assertEqualsWithDelta(2.00, $q['ou25']['odds']['under'], 1e-9);
+        $this->assertNull($q['btts']);
+        $this->assertArrayNotHasKey('ev', $q['x12']['odds']);              // information only: no probability, fair odd or VALUE
+    }
+
+    public function test_main_quotes_ignore_the_value_flag_but_not_the_validity_rules(): void
+    {
+        config(['value-comparison.enabled' => false]);
+        $m = $this->match('scheduled', 'uefa-champions-league');            // outside the model scope: quotes are still market information
+        $this->fiveBookmakers($m);
+        $this->assertNotNull(app(HomeValueComparison::class)->mainQuotes($m)['x12']);
+
+        $stale = $this->match('scheduled', 'serie-a', self::DAY . ' 21:00:00');
+        for ($i = 1; $i <= 5; $i++) { $this->oneX2($stale, $i, [], 60 * 24 * 5); }   // too old for the Osservatorio rules
+        $this->assertNull(app(HomeValueComparison::class)->mainQuotes($stale));
+
+        $live = $this->match('live');
+        $this->fiveBookmakers($live);
+        $this->assertNull(app(HomeValueComparison::class)->mainQuotes($live));
+    }
+
+    public function test_the_match_page_sidebar_shows_the_main_quotes_box_instead_of_the_match_info(): void
+    {
+        $pred = $this->createMock(\App\Services\Prediction\MatchPredictionService::class);
+        $pred->method('predictWithDebug')->willThrowException(new \RuntimeException('not needed'));
+        $this->app->instance(\App\Services\Prediction\MatchPredictionService::class, $pred);
+        $m = $this->match();
+        $this->fiveBookmakers($m);
+
+        $html = $this->get(route('matches.show', $m))->assertOk()->getContent();
+        $box = substr($html, strpos($html, 'data-testid="side-quotes"'));
+        $box = substr($box, 0, strpos($box, '</section>'));
+        $this->assertStringContainsString('Quote principali', $box);
+        $this->assertStringContainsString('data-quote="home">2.10<', $box);
+        $this->assertStringContainsString('data-quote="away">3.60<', $box);
+        $this->assertStringContainsString('Media di 5 bookmaker', $box);
+        $this->assertStringNotContainsString('data-quotes="ou25"', $box);          // no Over/Under quotes stored: row omitted
+        $this->assertStringNotContainsStringIgnoringCase('equa', $box);            // no fair odd next to the market quotes
+        $this->assertStringNotContainsString('VALUE', $box);
+        $this->assertStringNotContainsString('data-testid="side-info"', $html);
+    }
+
     public function test_the_feature_flag_disables_everything(): void
     {
         $m = $this->match();

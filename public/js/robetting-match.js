@@ -27,9 +27,9 @@
             if (!en.isIntersecting) { return; }
             var el = en.target;
             el.classList.add('is-in');
-            if (el.matches('.rb-sec')) { el.querySelectorAll('[data-count]').forEach(countUp); }
+            if (el.matches('.rb-sec, .rb-mq')) { el.querySelectorAll('[data-count]').forEach(countUp); }
             io.unobserve(el);
         });
     }, { threshold: 0.12 });
-    root.querySelectorAll('.rb-pane > .rb-sec, .rb-split, .rb-h2h, .rb-pt, .rb-bars, .rb-ins').forEach(function (el) { io.observe(el); });
+    root.querySelectorAll('.rb-pane > .rb-sec, .rb-split, .rb-h2h, .rb-pt, .rb-bars, .rb-ins, .rb-mq').forEach(function (el) { io.observe(el); });
 })();
