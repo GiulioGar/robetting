@@ -1897,7 +1897,7 @@
     </table>
     </div>
     <div class="text-muted small mt-1">Prima di questa partita.</div>
-    <a class="more" href="{{ route('competitions.seasons.show', ['competition' => $match->competition->slug, 'season' => $match->season->year_start]) }}">Classifica completa →</a>
+    @include('matches.partials.cta', ['href' => route('competitions.seasons.show', ['competition' => $match->competition->slug, 'season' => $match->season->year_start]), 'label' => 'Classifica completa', 'icon' => 'table'])
 </section>
 @endif
 
@@ -1969,7 +1969,7 @@
         @endforeach
     </div>
     <div class="text-muted small mt-2">Elenco fornito prima della partita; può cambiare fino al calcio d'inizio.</div>
-    <a class="more d-inline-block mt-2" href="#disponibilita-rosa" data-rb-go="dettagli">Dettagli disponibilità →</a>
+    @include('matches.partials.cta', ['href' => '#disponibilita-rosa', 'go' => 'dettagli', 'label' => 'Dettagli disponibilità', 'icon' => 'medical'])
 </section>
 @endif
 
@@ -2013,7 +2013,7 @@
     </div>
     @endforeach
     <div class="rb-mq__meta">Media di {{ $mqBooks }} bookmaker · la barra mostra come i bookmaker dividono le possibilità tra gli esiti.</div>
-    <a class="rb-mq__all" href="#confronto-bookmaker" data-rb-go="quote">Tutte le quote <span aria-hidden="true">→</span></a>
+    @include('matches.partials.cta', ['href' => '#confronto-bookmaker', 'go' => 'quote', 'label' => 'Tutte le quote', 'icon' => 'ticket'])
     </div>
 </section>
 @endif
@@ -2032,7 +2032,7 @@
         @endforeach
         </tbody>
     </table>
-    <a class="more" href="#h2h" data-rb-go="h2h">Tutti i precedenti →</a>
+    @include('matches.partials.cta', ['href' => '#h2h', 'go' => 'h2h', 'label' => 'Tutti i precedenti', 'icon' => 'swap'])
 </section>
 @endif
 

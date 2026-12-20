@@ -78,7 +78,7 @@
     @include('matches.partials.analysis.insight', ['insightPlace' => 'inline'])
     <div class="rb-note d-flex flex-wrap justify-content-between gap-2" data-testid="summary-links">
         <span>La quota equa è 1 diviso la probabilità: non è una quota dei bookmaker.</span>
-        <a href="#confronto-bookmaker" data-rb-go="quote">{{ !empty($goalComparison) ? 'Confronta con le quote bookmaker' : 'Vai a Quote e Valore' }} →</a>
+        @include('matches.partials.cta', ['href' => '#confronto-bookmaker', 'go' => 'quote', 'label' => !empty($goalComparison) ? 'Confronta con le quote bookmaker' : 'Vai a Quote e Valore', 'icon' => 'ticket', 'size' => 'inline'])
     </div>
     @if($pp['fallback_used'])
     @php

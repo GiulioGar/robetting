@@ -30,7 +30,7 @@
         <div>
             <b>Nessuna stima:</b> competizione non coperta da questa analisi.
             @if($fam['descr'])<div class="mt-1" data-testid="overview-descriptive-{{ $k }}"><em>Storico, non previsione</em> · media a partita in stagione: {{ $match->homeTeam->name }} <b>{{ $fam['descr']['h'] }}</b>, {{ $match->awayTeam->name }} <b>{{ $fam['descr']['a'] }}</b> <span class="text-nowrap">({{ $fam['descr']['n'] }} partite con dati)</span></div>@endif
-            <a class="d-inline-block mt-1" href="#pane-confronto" data-rb-go="confronto">Statistiche delle squadre →</a>
+            <div class="mt-2">@include('matches.partials.cta', ['href' => '#pane-confronto', 'go' => 'confronto', 'label' => 'Statistiche delle squadre', 'icon' => 'chart', 'size' => 'inline'])</div>
         </div>
     </div>
     @elseif($state === 'insufficient')
