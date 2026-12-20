@@ -33,3 +33,58 @@
     }, { threshold: 0.12 });
     root.querySelectorAll('.rb-pane > .rb-sec, .rb-split, .rb-h2h, .rb-pt, .rb-bars, .rb-ins, .rb-mq').forEach(function (el) { io.observe(el); });
 })();
+
+// Last-5 form pills: floating match card (hover, keyboard focus, tap). The card is a body-level layer filled from the pill's hidden
+// .rb-ftip__src (server-rendered, escaped), so the rounded hero/cards never clip it; positioned above the pill, clamped to the viewport.
+(function () {
+    var card = document.createElement('div');
+    card.className = 'rb-ftip'; card.setAttribute('role', 'tooltip');
+    document.body.appendChild(card);
+    var cur = null, hideT = null;
+
+    function place(el) {
+        var r = el.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
+        var cx = r.left + r.width / 2;
+        var x = Math.max(8, Math.min(cx - w / 2, window.innerWidth - w - 8));
+        var below = r.top - h - 12 < 8;
+        var y = below ? r.bottom + 10 : r.top - h - 10;
+        card.classList.toggle('is-below', below);
+        card.style.left = x + 'px'; card.style.top = y + 'px';
+        card.style.setProperty('--ax', (cx - x) + 'px');
+    }
+    function show(el) {
+        clearTimeout(hideT);
+        var src = el.querySelector('.rb-ftip__src');
+        if (!src) { return; }
+        if (cur !== el) {
+            if (cur) { cur.classList.remove('is-tip'); }
+            card.innerHTML = src.innerHTML;
+            card.className = 'rb-ftip rb-ftip--' + (el.className.match(/rb-pill--([VNP])\b/) || [0, 'N'])[1];
+            cur = el; el.classList.add('is-tip');
+        }
+        place(el);
+        requestAnimationFrame(function () { card.classList.add('is-on'); });
+    }
+    function hide() {
+        card.classList.remove('is-on');
+        if (cur) { cur.classList.remove('is-tip'); }
+        cur = null;
+    }
+    function pill(t) { return t && t.closest ? t.closest('[data-ftip]') : null; }
+
+    document.addEventListener('mouseover', function (e) { var p = pill(e.target); if (p) { show(p); } });
+    document.addEventListener('mouseout', function (e) {
+        var p = pill(e.target);
+        if (p && !p.contains(e.relatedTarget) && document.activeElement !== p) { hideT = setTimeout(hide, 80); }
+    });
+    document.addEventListener('focusin', function (e) { var p = pill(e.target); if (p) { show(p); } });
+    document.addEventListener('focusout', function (e) { if (pill(e.target)) { hide(); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { hide(); } });
+    document.addEventListener('pointerdown', function (e) {
+        if (e.pointerType !== 'touch') { return; }
+        var p = pill(e.target);
+        if (p && cur !== p) { show(p); } else { hide(); }
+    }, true);
+    window.addEventListener('scroll', function () { if (cur) { place(cur); } }, { passive: true });
+    window.addEventListener('resize', hide);
+})();

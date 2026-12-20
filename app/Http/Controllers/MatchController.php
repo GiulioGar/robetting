@@ -689,6 +689,8 @@ class MatchController extends Controller
         }
 
         $levels = [];
+        $crestOf = fn (string $col) => \DB::table('team_external_ids as te')->join('data_sources as ds', 'ds.id', '=', 'te.data_source_id')
+            ->where('ds.slug', 'api-football')->whereColumn('te.team_id', $col)->limit(1)->select('te.external_id');
         foreach (['home' => (int) $match->home_team_id, 'away' => (int) $match->away_team_id] as $side => $teamId) {
             $recent = FootballMatch::where('status', 'finished')
                 ->whereNotNull('home_score_ft')
@@ -697,16 +699,34 @@ class MatchController extends Controller
                 ->where(fn ($q) => $q->where('home_team_id', $teamId)->orWhere('away_team_id', $teamId))
                 ->orderByDesc('kickoff_at')
                 ->limit(TeamFormLevelCalculator::WINDOW)
-                ->get(['id', 'status', 'kickoff_at', 'home_team_id', 'away_team_id', 'home_score_ft', 'away_score_ft']);
+                ->select(['id', 'status', 'kickoff_at', 'home_team_id', 'away_team_id', 'home_score_ft', 'away_score_ft', 'competition_id'])
+                // Display only (pill tooltips): names, crests and competition in the same query, as correlated subselects.
+                ->selectSub(\DB::table('teams')->whereColumn('teams.id', 'matches.home_team_id')->select('name')->limit(1), 'home_name')
+                ->selectSub(\DB::table('teams')->whereColumn('teams.id', 'matches.away_team_id')->select('name')->limit(1), 'away_name')
+                ->selectSub(\DB::table('competitions')->whereColumn('competitions.id', 'matches.competition_id')->select('name')->limit(1), 'comp_name')
+                ->selectSub($crestOf('matches.home_team_id'), 'home_ext')
+                ->selectSub($crestOf('matches.away_team_id'), 'away_ext')
+                ->get();
             $levels[$side] = TeamFormLevelCalculator::calculate($recent, $teamId, $match->kickoff_at);
             // Display only: V/N/P of the same last-5 matches (oldest -> newest), for the banner pills.
-            $levels[$side]['results'] = $recent->sortBy('kickoff_at')->values()->map(function ($m) use ($teamId) {
+            $ordered = $recent->sortBy('kickoff_at')->values();
+            $outcome = function ($m) use ($teamId) {
                 $isHome = (int) $m->home_team_id === $teamId;
                 $gf = $isHome ? $m->home_score_ft : $m->away_score_ft;
                 $ga = $isHome ? $m->away_score_ft : $m->home_score_ft;
 
                 return $gf > $ga ? 'V' : ($gf === $ga ? 'N' : 'P');
-            })->all();
+            };
+            $levels[$side]['results'] = $ordered->map($outcome)->all();
+            $levels[$side]['details'] = $ordered->map(fn ($m) => [
+                'result' => $outcome($m),
+                'date' => $m->kickoff_at?->copy()->setTimezone('Europe/Rome'),
+                'competition' => $m->comp_name,
+                'at_home' => (int) $m->home_team_id === $teamId,
+                'home' => $m->home_name, 'away' => $m->away_name,
+                'home_ext' => $m->home_ext, 'away_ext' => $m->away_ext,
+                'home_score' => (int) $m->home_score_ft, 'away_score' => (int) $m->away_score_ft,
+            ])->all();
         }
 
         return $levels;

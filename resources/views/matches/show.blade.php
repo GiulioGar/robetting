@@ -223,11 +223,28 @@
             : '';
         return new \Illuminate\Support\HtmlString('<span class="' . $cls . '" aria-hidden="true">' . e($crest($name)) . $img . '</span>');
     };
-    $formPills = function (?array $f) {
+    $formPills = function (?array $f) use ($logo) {
         $res = $f['results'] ?? [];
         if (! ($f['available'] ?? false) || $res === []) { return ''; }
         $h = '<div class="rb-pills" aria-label="Ultime 5 partite">';
-        foreach ($res as $r) { $h .= '<span class="rb-pill rb-pill--' . e($r) . '">' . e($r) . '</span>'; }
+        $verdicts = ['V' => 'Vittoria', 'N' => 'Pareggio', 'P' => 'Sconfitta'];
+        foreach ($res as $i => $r) {
+            $d = $f['details'][$i] ?? null;
+            if ($d === null) { $h .= '<span class="rb-pill rb-pill--' . e($r) . '">' . e($r) . '</span>'; continue; }
+            // Tooltip source (hidden): the floating card script clones it into a body-level layer, so the hero/card clipping never cuts it.
+            $teamLine = function (string $name, ?string $ext, bool $mine) use ($logo) {
+                return '<span class="rb-ftip__team' . ($mine ? ' is-mine' : '') . '">' . $logo('teams', $ext, $name, 'rb-ftip__logo') . '<span>' . e($name) . '</span></span>';
+            };
+            $label = $verdicts[$r] . ': ' . $d['home'] . ' ' . $d['home_score'] . '-' . $d['away_score'] . ' ' . $d['away'] . ($d['date'] ? ', ' . $d['date']->format('d/m/Y') : '');
+            $h .= '<span class="rb-pill rb-pill--' . e($r) . ' rb-pill--tip" tabindex="0" role="button" aria-label="' . e($label) . '" data-ftip>' . e($r)
+                . '<span class="rb-ftip__src" hidden>'
+                . '<span class="rb-ftip__top rb-ftip__top--' . e($r) . '"><b>' . $verdicts[$r] . '</b><span>' . ($d['date'] ? e(ucfirst($d['date']->copy()->locale('it')->translatedFormat('D j M Y'))) : '') . '</span></span>'
+                . '<span class="rb-ftip__mid">' . $teamLine($d['home'], $d['home_ext'], $d['at_home'])
+                . '<span class="rb-ftip__score">' . $d['home_score'] . '<i>–</i>' . $d['away_score'] . '</span>'
+                . $teamLine($d['away'], $d['away_ext'], ! $d['at_home']) . '</span>'
+                . '<span class="rb-ftip__foot">' . e($d['competition'] ?? '') . ' · ' . ($d['at_home'] ? 'In casa' : 'In trasferta') . '</span>'
+                . '</span></span>';
+        }
         return new \Illuminate\Support\HtmlString($h . '</div>');
     };
     $kickoffIt = $kickoffRome?->copy()->locale('it');

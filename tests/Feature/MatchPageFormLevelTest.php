@@ -51,5 +51,18 @@ class MatchPageFormLevelTest extends TestCase
         $this->assertStringContainsString('data-form="away" data-form-level="n.d."', $html);
         $this->assertStringContainsString('Forma n.d.', $html);
         $this->assertStringContainsString('Non considera la forza degli avversari.', $html);
+
+        // Pill tooltips: one card per match, oldest -> newest, with opponent, score, competition and venue.
+        $details = $this->get(route('matches.show', $match))->viewData('formLevels')['home']['details'];
+        $this->assertCount(5, $details);
+        $this->assertSame(['V', 'V', 'V', 'V', 'V'], array_column($details, 'result'));
+        $this->assertSame('NB I', $details[0]['competition']);
+        $this->assertFalse($details[0]['at_home']);
+        $this->assertSame(['Opp', 'Napoli', 0, 1], [$details[0]['home'], $details[0]['away'], $details[0]['home_score'], $details[0]['away_score']]);
+        $this->assertSame('Serie A', $details[4]['competition']);
+        $this->assertTrue($details[4]['at_home']);
+        $this->assertSame(10, substr_count($html, 'data-ftip>'));                      // 5 pills x (hero + standings strip) for the home team
+        $this->assertStringContainsString('aria-label="Vittoria: Napoli 2-0 Opp', $html);
+        $this->assertStringContainsString('NB I · In trasferta', $html);
     }
 }
