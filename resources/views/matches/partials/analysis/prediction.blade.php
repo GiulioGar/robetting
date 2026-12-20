@@ -71,34 +71,10 @@
             <div class="rb-trio__side rb-trio__side--away"><strong class="rb-trio__num{{ $upCls($ppgA, $ppgH) }}" data-strip="avg-away">{{ $avgPts($stA) }}</strong></div>
         </div>
     </div>
-    <p class="rb-note">Classifica del campionato prima di questa partita.</p>
     @endif
         </div>
     </div>
     @include('matches.partials.analysis.insight', ['insightPlace' => 'inline'])
-    <div class="rb-note d-flex flex-wrap justify-content-between gap-2" data-testid="summary-links">
-        <span>La quota equa è 1 diviso la probabilità: non è una quota dei bookmaker.</span>
-        @include('matches.partials.cta', ['href' => '#confronto-bookmaker', 'go' => 'quote', 'label' => !empty($goalComparison) ? 'Confronta con le quote bookmaker' : 'Vai a Quote e Valore', 'icon' => 'ticket', 'size' => 'inline'])
-    </div>
-    @if($pp['fallback_used'])
-    @php
-        $fbr = $pp['fallback_reason'] ?? [];
-        $fbWhat = [];
-        if (!empty($fbr['latent_missing_home']) || !empty($fbr['latent_missing_away'])) $fbWhat[] = 'forza dinamica (Latent)';
-        if (!empty($fbr['structural_missing_home']) || !empty($fbr['structural_missing_away'])) $fbWhat[] = 'dati strutturali';
-        $fbTeams = [];
-        if (!empty($fbr['latent_missing_home']) || !empty($fbr['structural_missing_home'])) $fbTeams[] = $match->homeTeam->name;
-        if (!empty($fbr['latent_missing_away']) || !empty($fbr['structural_missing_away'])) $fbTeams[] = $match->awayTeam->name;
-    @endphp
-    <div class="rb-note" data-testid="public-prediction-fallback-note">
-        Stima calcolata con il modello di riserva FULL59, non con il modello principale.
-        @if($fbWhat && $fbTeams) Mancano {{ implode(' e ', $fbWhat) }} per {{ implode(', ', array_unique($fbTeams)) }}.@endif
-    </div>
-    @endif
-    <div class="rb-note" data-testid="public-prediction-model">
-        Modello: {{ $pp['fallback_used'] ? 'FULL59 (modello di riserva)' : 'Candidate47 (Latent + Structural)' }}
-        · stima calcolata con i soli dati precedenti al calcio d'inizio.
-    </div>
     @if($showPredictionDiagnostics ?? false)
     <div class="rb-note" data-testid="public-prediction-diagnostics">
         Modello: {{ strtoupper($pp['model_used']) }}

@@ -261,9 +261,9 @@ class MatchPagePublicPredictionTest extends TestCase
 
         $block = $this->publicBlock($response->getContent());
         $this->assertStringContainsString('44.8%', $block);
-        // Product rule (supersedes the silent-fallback invariant): the reserve model is disclosed, without reliability claims.
-        $this->assertStringContainsString('data-testid="public-prediction-fallback-note"', $block);
-        $this->assertStringContainsString('modello di riserva FULL59', $block);
+        // Product rule (2026-12-20): no system text on the public page, the reserve model is not announced either.
+        $this->assertStringNotContainsString('public-prediction-fallback-note', $block);
+        $this->assertStringNotContainsString('FULL59', $block);
         $this->assertStringNotContainsStringIgnoringCase('affidabilit', $block);
     }
 
@@ -364,13 +364,13 @@ class MatchPagePublicPredictionTest extends TestCase
 
         $block = $this->publicBlock($this->get(route('matches.show', $match))->getContent());
 
-        // Product rule (Step 58): the model used is always disclosed, in one dedicated line; nothing else technical leaks.
-        $this->assertStringContainsString('data-testid="public-prediction-model"', $block);
-        $this->assertStringContainsString('Candidate47', $block);
-        $rest = preg_replace('/<div[^>]*data-testid="public-prediction-model".*?<\/div>/s', '', $block);
+        // Product rule (2026-12-20, replaces Step 58): the public block names no model at all and carries no technical note.
+        $this->assertStringNotContainsString('data-testid="public-prediction-model"', $block);
+        $this->assertStringNotContainsString('data-testid="summary-links"', $block);
+        $this->assertStringNotContainsString('non è una quota dei bookmaker.', $block);
 
         foreach (['λ', 'lambda', 'Structural', 'TOP25', 'Elo', 'Latent', 'Candidate', 'model', '1.7735', '0.1500', 'debug'] as $needle) {
-            $this->assertStringNotContainsStringIgnoringCase($needle, $rest, "Technical detail '{$needle}' leaked");
+            $this->assertStringNotContainsStringIgnoringCase($needle, $block, "Technical detail '{$needle}' leaked");
         }
         $this->assertStringContainsString('Quota equa', $block);
     }

@@ -268,13 +268,13 @@ class MatchPageSampleTransparencyTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('#Media tiri fatti</td><td>0\.00#', $html);
     }
 
-    public function test_fallback_estimate_is_flagged(): void
+    public function test_fallback_estimate_shows_no_system_text(): void
     {
         $this->mockPrediction(false);
 
         $this->get(route('matches.show', $this->match))
-            ->assertSee('data-testid="public-prediction-fallback-note"', false)
-            ->assertSee('modello di riserva FULL59')
+            ->assertDontSee('public-prediction-fallback-note', false)
+            ->assertDontSee('modello di riserva')
             ->assertDontSee('Affidabilità', false);
     }
 

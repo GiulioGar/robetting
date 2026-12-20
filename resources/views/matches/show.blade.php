@@ -1896,7 +1896,6 @@
         </tbody>
     </table>
     </div>
-    <div class="text-muted small mt-1">Prima di questa partita.</div>
     @include('matches.partials.cta', ['href' => route('competitions.seasons.show', ['competition' => $match->competition->slug, 'season' => $match->season->year_start]), 'label' => 'Classifica completa', 'icon' => 'table'])
 </section>
 @endif
