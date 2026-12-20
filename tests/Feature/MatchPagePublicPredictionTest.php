@@ -154,9 +154,9 @@ class MatchPagePublicPredictionTest extends TestCase
         $this->assertNotFalse($start, 'Public prediction block not rendered');
         // Step 1C.1 — "Statistiche match" no longer follows the prediction
         // block on a pre-match page (hidden for 'pre_match'); the next
-        // section is now "Confronto pre-match" (all these tests target a
+        // section is now "La stagione a confronto" (all these tests target a
         // scheduled/pre-match fixture).
-        $end = strpos($html, 'Confronto pre-match', $start);
+        $end = strpos($html, 'La stagione a confronto', $start);
         $this->assertNotFalse($end, 'Expected following section not found');
 
         return substr($html, $start, $end - $start);
@@ -351,9 +351,9 @@ class MatchPagePublicPredictionTest extends TestCase
         $this->assertNull($response->viewData('publicPrediction'));
         $response->assertDontSee('Pronostico Robetting');
         // Step 1C.1 — "Statistiche match" is no longer shown for a pre-match
-        // fixture; "Confronto pre-match" is the next section instead, proof
+        // fixture; "La stagione a confronto" is the next section instead, proof
         // the rest of the page still renders fine.
-        $response->assertSee('Confronto pre-match');
+        $response->assertSee('La stagione a confronto');
     }
 
     public function test_H_public_block_hides_technical_details(): void

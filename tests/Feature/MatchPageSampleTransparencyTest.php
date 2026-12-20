@@ -102,12 +102,15 @@ class MatchPageSampleTransparencyTest extends TestCase
         $r = $this->get(route('matches.show', $this->match));
 
         $r->assertOk();
-        $r->assertSee('data-testid="season-sample-note-competition"', false);
-        $r->assertSee('League Stage</strong> (stessa fase di questa partita)', false);
-        $r->assertDontSee('tutte le fasi disputate');
+        $s = $r->viewData('scopes');
         // Ferencvarosi: the 2 qualifying-round matches are excluded from the seasonal comparison (1 league-stage match left)
-        $r->assertSee('AC Milan: 1 partita, dal 22/10/2026 al 22/10/2026', false);
-        $r->assertSee('Ferencvarosi TC: 1 partita, dal 15/10/2026 al 15/10/2026', false);
+        $this->assertSame(1, $s['competition']['season']['home']['summary']['matches_played']);
+        $this->assertSame(1, $s['competition']['season']['away']['summary']['matches_played']);
+        $this->assertSame(3, $s['total']['season']['away']['summary']['matches_played']);
+        // no system text about samples/phases on the public page
+        $r->assertDontSee('stessa fase di questa partita');
+        $r->assertDontSee('data-testid="season-sample-note-competition"', false);
+        $r->assertSee('in 1 partita', false);
     }
 
     public function test_recent_matches_list_follows_scope_with_phase_opponent_date_score_and_popover(): void
@@ -135,12 +138,10 @@ class MatchPageSampleTransparencyTest extends TestCase
         $this->assertSame(['league_stage'], array_column($s['competition']['recent']['away'], 'phase'));
         $this->assertCount(1, $s['total']['recent']['home']);
         $r->assertSee('Qualificazioni / Play-off');
-        // nice popover: title (date · competition · phase), body (teams, score, venue, verdict), focusable for touch
-        $r->assertSee('data-tip-title="09/07/2026 · UEFA Europa League · Qualificazioni / Play-off"', false);
-        $r->assertSee('data-tip-body="', false);
-        $r->assertSee('Other FC', false);
-        $r->assertSee('In trasferta · Sconfitta', false);   // 09/07: Other FC 1-0 Ferencvarosi (Ferencvarosi away, lost)
-        $r->assertSee('tabindex="0" role="button" data-tip-title=', false);
+        // match card on the form pills: verdict, teams, score, date; competition + phase and venue in the footer; focusable for touch
+        $r->assertSee('aria-label="Sconfitta: Other FC 1-0 Ferencvarosi TC, 09/07/2026" data-ftip="cs"', false);
+        $r->assertSee('UEFA Europa League · Qualificazioni / Play-off · In trasferta', false);
+        $r->assertSee('data-testid="recent-total-away"', false);
         $r->assertDontSee('20/11/2026');
         $r->assertDontSee('29/10/2026');
     }
@@ -155,11 +156,13 @@ class MatchPageSampleTransparencyTest extends TestCase
 
         $r->assertOk();
         $r->assertDontSee('data-testid="uefa-form"', false);
-        $r->assertSee('tutte le fasi disputate (comprese eventuali qualificazioni)');
-        $r->assertSee('Ferencvarosi TC: 3 partite, dal 09/07/2026 al 15/10/2026', false);   // unfiltered
+        $r->assertDontSee('tutte le fasi disputate');
+        $this->assertSame(3, $r->viewData('scopes')['competition']['season']['away']['summary']['matches_played']);   // unfiltered
         // Team History form badges carry the match as tooltip (oldest first)
-        $r->assertSee('data-tip-title="22/10/2026 · UEFA Europa League"', false);
-        $r->assertSee('&lt;strong&gt;AC Milan&lt;/strong&gt;', false);   // the analysed team is highlighted inside the popover body
+        $html = $r->getContent();
+        $this->assertMatchesRegularExpression('#aria-label="[^"]*AC Milan[^"]*, 22/10/2026" data-ftip="cs"#u', $html);
+        $this->assertMatchesRegularExpression('#rb-ftip__team is-mine">(?:(?!</span></span>).)*<span>AC Milan</span>#su', $html);   // the analysed team is highlighted inside the card
+        $r->assertSee('UEFA Europa League · In casa', false);
         $r->assertDontSee('data-testid="th-form-details"', false);   // domestic: Team History form stays the main (visible) form
     }
 
@@ -182,11 +185,12 @@ class MatchPageSampleTransparencyTest extends TestCase
 
         $r = $this->get(route('matches.show', $this->match));
 
-        // fewer than 10 matches in both scopes -> flagged, with the actual size and period (Totale: all matches in the DB)
-        $r->assertSee('data-testid="form-sample-note-home"', false);
-        $r->assertSee('data-testid="form-sample-note-away"', false);
-        $r->assertSee('campione ridotto');
-        $r->assertSee('Campione: 3 partite, dal 09/07/2026 al 15/10/2026', false);   // Ferencvarosi, Totale
+        // fewer than 10 matches: the "Ultime 10" window simply shows the matches available, scored out of their maximum, no sample note
+        $r->assertDontSee('data-testid="form-sample-note-home"', false);
+        $r->assertDontSee('campione ridotto');
+        $r->assertDontSee('Campione:');
+        $this->assertCount(3, $r->viewData('scopes')['total']['tooltips']['away']['last10']);
+        $r->assertSee('/9 punti', false);   // Ferencvarosi, 3 matches
     }
 
     public function test_scope_selector_exposes_totale_and_competizione_with_their_own_samples(): void
@@ -203,10 +207,11 @@ class MatchPageSampleTransparencyTest extends TestCase
         $this->assertSame(1, $s['total']['sample']['season']['home']['n']);
         $this->assertSame(3, $s['total']['sample']['season']['away']['n']);
         $this->assertSame(1, $s['competition']['sample']['season']['away']['n']);
-        $r->assertSee('data-testid="season-sample-note-total"', false);
-        $r->assertSee('data-testid="season-sample-note-competition"', false);
-        $r->assertSee('Ferencvarosi TC: 3 partite, dal 09/07/2026 al 15/10/2026', false);
-        $r->assertSee('Ferencvarosi TC: 1 partita, dal 15/10/2026 al 15/10/2026', false);
+        $r->assertSee('Tutte le partite', false);
+        $r->assertSee('Solo UEFA Europa League', false);
+        $r->assertDontSee('presenti nel database');
+        $r->assertSee('in 3 partite', false);   // Ferencvarosi, every match
+        $r->assertSee('in 1 partita', false);   // Ferencvarosi, League Stage only
     }
 
     public function test_total_scope_flags_missing_national_league_only_for_the_uncovered_team(): void
@@ -223,14 +228,17 @@ class MatchPageSampleTransparencyTest extends TestCase
 
         $r = $this->get(route('matches.show', $this->match));
 
-        $r->assertDontSee('data-testid="coverage-note-home"', false);           // AC Milan: Serie A is in the DB
-        $r->assertSee('data-testid="coverage-note-away"', false);               // Ferencvarosi: national league missing
-        $r->assertSee('non necessariamente tutte quelle disputate');
+        // coverage is still computed, but no system note about the database is shown on the public page
+        $this->assertTrue($r->viewData('scopes')['total']['covered']['home']);    // AC Milan: Serie A is in the DB
+        $this->assertFalse($r->viewData('scopes')['total']['covered']['away']);   // Ferencvarosi: national league missing
+        $r->assertDontSee('data-testid="coverage-note-away"', false);
+        $r->assertDontSee('Copertura parziale');
         // the Serie A match counts in Milan's Totale (2 matches), not in its Competizione (1)
         $s = $r->viewData('scopes');
         $this->assertSame(2, $s['total']['sample']['season']['home']['n']);
         $this->assertSame(1, $s['competition']['sample']['season']['home']['n']);
-        $r->assertSee('data-tip-title="25/10/2026 · Serie A"', false);   // tooltip: date and competition (teams/result in the body)
+        $r->assertSee('AC Milan 2-2 Other FC, 25/10/2026" data-ftip="cs"', false);   // match card: teams, score, date
+        $r->assertSee('Serie A · In casa', false);                                    // ... competition and venue
     }
 
     public function test_results_only_league_match_appears_in_totale_but_not_in_competizione(): void
@@ -251,7 +259,7 @@ class MatchPageSampleTransparencyTest extends TestCase
         $this->assertSame(1, $s['competition']['sample']['season']['away']['n']);  // League Stage only: unchanged
         $this->assertContains('NB I', array_column($s['total']['recent']['away'], 'competition'));
         $this->assertNotContains('NB I', array_column($s['competition']['recent']['away'], 'competition'));
-        $r->assertSee('data-tip-title="25/10/2026 · NB I"', false);
+        $r->assertSee('NB I · In casa', false);
         // the imported national league now covers the team: no "Copertura parziale" note for it
         $this->assertTrue($s['total']['covered']['away']);
         $r->assertDontSee('data-testid="coverage-note-away"', false);
@@ -263,9 +271,10 @@ class MatchPageSampleTransparencyTest extends TestCase
 
         $html = $this->get(route('matches.show', $this->match))->getContent();
 
-        // no match_statistics in the fixture: technical averages stay "–" (never 0.00)
-        $this->assertMatchesRegularExpression('#Media tiri fatti</td><td>–</td><td>–</td>#u', $html);
-        $this->assertDoesNotMatchRegularExpression('#Media tiri fatti</td><td>0\.00#', $html);
+        // no match_statistics in the fixture: the shots/corners/cards rows are left out (never shown as 0,00)
+        $this->assertStringNotContainsString('Tiri e calci d&#039;angolo', $html);
+        $this->assertDoesNotMatchRegularExpression('#Tiri</span></td>\s*<td[^>]*>0,00#', $html);
+        $this->assertStringContainsString('Gol fatti a partita', $html);
     }
 
     public function test_fallback_estimate_shows_no_system_text(): void

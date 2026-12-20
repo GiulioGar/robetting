@@ -1257,7 +1257,18 @@ class MatchController extends Controller
             ->where('kickoff_at', '<', $match->kickoff_at)
             ->where(fn ($q) => $q->where('home_team_id', $teamId)->orWhere('away_team_id', $teamId))
             ->orderBy('kickoff_at')
+            // Display only (Confronto Squadre crests): API-Football team ids in the same query, as correlated subselects.
+            ->select('matches.*')
+            ->selectSub($this->crestSub('matches.home_team_id'), 'home_ext')
+            ->selectSub($this->crestSub('matches.away_team_id'), 'away_ext')
             ->get();
+    }
+
+    /** Correlated subselect: API-Football external id of the team in $column (crest URL), or NULL. */
+    private function crestSub(string $column): \Illuminate\Database\Query\Builder
+    {
+        return \DB::table('team_external_ids as te')->join('data_sources as ds', 'ds.id', '=', 'te.data_source_id')
+            ->where('ds.slug', 'api-football')->whereColumn('te.team_id', $column)->limit(1)->select('te.external_id');
     }
 
     /**
@@ -1337,6 +1348,8 @@ class MatchController extends Controller
                 'phase_label' => $phase !== null ? UefaPhase::label($phase) : null,
                 'home'        => $m->homeTeam?->name ?? '?',
                 'away'        => $m->awayTeam?->name ?? '?',
+                'home_ext'    => $m->home_ext ?? null,
+                'away_ext'    => $m->away_ext ?? null,
                 'home_score'  => (int) $m->home_score_ft,
                 'away_score'  => (int) $m->away_score_ft,
                 'opponent'    => ($home ? $m->awayTeam : $m->homeTeam)?->name ?? '?',

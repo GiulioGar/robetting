@@ -173,8 +173,8 @@ class MatchControllerStatusViewModeTest extends TestCase
 
         $response->assertSee('Dati analisi / verifica');
 
-        $posConfronto = strpos($html, 'Confronto pre-match');
-        $posSplit     = strpos($html, 'Split casa');
+        $posConfronto = strpos($html, 'La stagione a confronto');
+        $posSplit     = strpos($html, 'In casa e in trasferta');
         $posH2H       = strpos($html, 'Precedenti');
         $posAnalisi   = strpos($html, 'Dati analisi / verifica');
         $posElo       = strpos($html, 'Forza dinamica Elo');

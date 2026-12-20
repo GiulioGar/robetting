@@ -119,7 +119,7 @@ class MatchPageGoalComparisonTest extends TestCase
         $start = strpos($html, 'data-testid="goal-comparison"');
         $this->assertNotFalse($start, 'comparison section not rendered');
         // Step 58: the section now follows the 1X2 market; it ends where the next page section ("Confronto squadre") begins.
-        $end = strpos($html, 'Confronto squadre', $start);
+        $end = strpos($html, 'data-testid="stats-scope-root"', $start);
         $this->assertNotFalse($end);
 
         return substr($html, $start, $end - $start);

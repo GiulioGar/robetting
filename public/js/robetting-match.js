@@ -31,7 +31,7 @@
             io.unobserve(el);
         });
     }, { threshold: 0.12 });
-    root.querySelectorAll('.rb-pane > .rb-sec, .rb-split, .rb-h2h, .rb-pt, .rb-bars, .rb-ins, .rb-mq').forEach(function (el) { io.observe(el); });
+    root.querySelectorAll('.rb-pane > .rb-sec, .rb-sec--cs, .rb-split, .rb-h2h, .rb-pt, .rb-bars, .rb-ins, .rb-mq').forEach(function (el) { io.observe(el); });
 })();
 
 // Last-5 form pills: floating match card (hover, keyboard focus, tap). The card is a body-level layer filled from the pill's hidden

@@ -195,7 +195,7 @@ class MatchPageGoalMarketsTest extends TestCase
         $response->assertOk();
         $this->assertNull($response->viewData('goalMarkets'));
         $response->assertDontSee('Probabilità GOAL Robetting');
-        $response->assertSee('Confronto pre-match');
+        $response->assertSee('La stagione a confronto');
     }
 
     public function test_D_finished_match_has_no_section(): void

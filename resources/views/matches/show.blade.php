@@ -809,22 +809,32 @@
 </style>
 <div class="rb-pane" id="pane-confronto" data-pane="confronto">
 <div class="stats-scope-root" data-testid="stats-scope-root">
-<div class="mt-5 mb-1 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <span class="text-muted small text-uppercase fw-semibold">Confronto squadre</span>
-    <div class="btn-group btn-group-sm" role="group" aria-label="Ambito delle statistiche" data-testid="scope-selector">
-        <input type="radio" class="btn-check" name="stats-scope" id="scope-total" autocomplete="off" checked>
-        <label class="btn btn-outline-secondary" for="scope-total">Totale</label>
-        <input type="radio" class="btn-check" name="stats-scope" id="scope-competition" autocomplete="off">
-        <label class="btn btn-outline-secondary" for="scope-competition">Competizione</label>
+<section class="rb-sec rb-sec--cs rb-cs-head" data-testid="cs-head">
+    <div class="rb-cs-head__row">
+        <div class="rb-cs-head__vs">
+            <span class="rb-cs-head__team">{{ $logo('teams', $pl['logos']['home'] ?? null, $match->homeTeam->name, 'rb-cs-crest') }}<span>{{ $match->homeTeam->name }}</span></span>
+            <span class="rb-cs-head__x" aria-hidden="true">VS</span>
+            <span class="rb-cs-head__team rb-cs-head__team--away">{{ $logo('teams', $pl['logos']['away'] ?? null, $match->awayTeam->name, 'rb-cs-crest') }}<span>{{ $match->awayTeam->name }}</span></span>
+        </div>
+        <div class="rb-seg" role="radiogroup" aria-label="Partite da considerare" data-testid="scope-selector">
+            <input type="radio" name="stats-scope" id="scope-total" autocomplete="off" checked>
+            <label for="scope-total">Tutte le partite</label>
+            <input type="radio" name="stats-scope" id="scope-competition" autocomplete="off">
+            <label for="scope-competition" title="{{ $match->competition->name }}@if($uefaPhaseLabel ?? null) · {{ $uefaPhaseLabel }}@endif">Solo {{ $match->competition->name }}</label>
+            <span class="rb-seg__thumb" aria-hidden="true"></span>
+        </div>
     </div>
-</div>
-<p class="text-muted small mb-0">Totale: tutte le partite disponibili nel database. Competizione: solo {{ $match->competition->name }} {{ $match->season->name }}@if($uefaPhaseLabel ?? null), {{ $uefaPhaseLabel }}@endif.</p>
+</section>
 
 <div data-scope-panel="total" data-testid="scope-panel-total">
 @include('matches.partials.scope-stats', ['sc' => $scopes['total']])
 </div>
 <div data-scope-panel="competition" data-testid="scope-panel-competition">
 @include('matches.partials.scope-stats', ['sc' => $scopes['competition']])
+</div>
+<div class="rb-cs-go">
+    @include('matches.partials.cta', ['href' => '#pane-h2h', 'go' => 'h2h', 'label' => 'Precedenti tra le due squadre', 'icon' => 'swap'])
+    @include('matches.partials.cta', ['href' => '#pane-dettagli', 'go' => 'dettagli', 'label' => 'Statistiche dettagliate', 'icon' => 'chart'])
 </div>
 </div>{{-- /stats-scope-root --}}
 </div>{{-- /pane confronto --}}
