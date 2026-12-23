@@ -218,7 +218,7 @@
     .rb-h2h__team span.rb-mini { display: none; }
     .rb-h2h__team b { font-size: 1.1rem; }
     .rb-sec__tags { width: 100%; justify-content: flex-start; margin-left: 0; }
-    .rb-sec__head { flex-wrap: wrap; }
+    .rb-sec__head { flex-wrap: wrap; } .rb-sec__head--keep { flex-wrap: nowrap; } .rb-sec__head--keep > div { min-width: 0; }
     .rb-ins__botwrap { width: 3.6rem; height: 4rem; } .rb-ins__bot { height: 4rem; }
     .rb-trio__row { gap: .4rem; padding: .5rem .6rem; } .rb-trio__side small { font-size: .66rem; } .rb-trio__num { min-width: 2.1rem; font-size: 1rem; } .rb-trio__t { font-size: .62rem; white-space: normal; } .rb-trio__row--head .rb-trio__side > span:not(.rb-mini) { font-size: .78rem; } .rb-trio .rb-pill { width: 1.05rem; height: 1.05rem; } .rb-trio .rb-pills { gap: 2px; }
     .rb-kpis { grid-template-columns: 1fr; }

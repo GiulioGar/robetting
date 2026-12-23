@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Prediction\NationalPredictionService;
 use App\Services\Prediction\PublicPredictionRefreshService;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -24,7 +25,7 @@ class RefreshPublicPredictions extends Command
 
     protected $description = 'Refresh PUBLIC_LATEST candidate47_structural_log predictions for eligible future fixtures (idempotent per match per day).';
 
-    public function handle(PublicPredictionRefreshService $service): int
+    public function handle(PublicPredictionRefreshService $service, NationalPredictionService $national): int
     {
         $days = (int) $this->option('days');
         if ($days <= 0) {
@@ -44,6 +45,14 @@ class RefreshPublicPredictions extends Command
         $this->line("skipped_today:  {$counts['skipped_today']}");
         $this->line("unavailable:    {$counts['unavailable']}");
         $this->line("errors:         {$counts['errors']}");
+
+        // National leagues (results-only 1X2, own model_key): separate and isolated, a failure here never affects the refresh above.
+        try {
+            $this->line('national 1X2:   ' . json_encode($national->refresh($now, $days)));
+        } catch (\Throwable $e) {
+            report($e);
+            $this->error('national 1X2 refresh failed: ' . $e->getMessage());
+        }
 
         return Command::SUCCESS;
     }

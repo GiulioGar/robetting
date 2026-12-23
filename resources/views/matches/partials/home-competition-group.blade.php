@@ -134,7 +134,7 @@
             @elseif($prediction !== null || $goal !== null)
             @if($prediction !== null)
             <div class="rb-mkt rb-mkt--x12" data-testid="home-probs" role="group" aria-label="{{ $aria1x2 }}">
-                <div class="rb-mkt__head"><span class="rb-mkt__name">Probabilità 1X2</span>@unless($isScheduled)<span class="rb-mkt__tag" data-testid="home-prematch">Pre-match</span>@endunless @if($uefaExtended)<span class="rb-mkt__tag rb-mkt__tag--exp rb-flag--common" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione">Sperimentale</span>@endif</div>
+                <div class="rb-mkt__head"><span class="rb-mkt__name">Probabilità 1X2</span>@unless($isScheduled)<span class="rb-mkt__tag" data-testid="home-prematch">Pre-match</span>@endunless @if($uefaExtended)<span class="rb-mkt__tag rb-mkt__tag--exp rb-flag--common" title="Modello addestrato sulle 5 leghe principali e applicato alle coppe UEFA fuori campione">Sperimentale</span>@endif @if($prediction->features_json['limited_history'] ?? false)<span class="rb-mkt__tag rb-mkt__tag--limited" data-testid="home-x12-limited" title="Almeno una delle due squadre ha giocato poche partite in questo campionato: stima meno sicura.">Storico limitato</span>@endif</div>
                 <div class="rb-mkt__cells">
                     @foreach($probs as [$label, $p])
                     @php $sel = $vcx[$outcomeKey[$label]] ?? null; @endphp

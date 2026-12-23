@@ -42,6 +42,7 @@ use App\Services\Prediction\GoalMarketProbabilityCalculator;
 use App\Services\Prediction\PublicMatchPredictionService;
 use App\Services\Prediction\StatFamilyScope;
 use App\Services\Prediction\StatPreview\MatchStatPreviewService;
+use App\Services\Prediction\NationalPredictionService;
 use App\Services\Prediction\PublicPredictionRefreshService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -397,9 +398,15 @@ class MatchController extends Controller
             return collect();
         }
 
+        // National leagues (results-only 1X2) have their own model_key: 1X2 only, every GOAL / VALUE consumer filters on Candidate47.
+        $modelKeys = [PublicPredictionRefreshService::MODEL_KEY];
+        if (NationalPredictionService::publicSlugs() !== []) {
+            $modelKeys[] = NationalPredictionService::modelKey();
+        }
+
         return Prediction::whereIn('match_id', $matchIds)
             ->where('purpose', Prediction::PURPOSE_PUBLIC_LATEST)
-            ->where('model_key', PublicPredictionRefreshService::MODEL_KEY)
+            ->whereIn('model_key', $modelKeys)
             ->orderBy('generated_at')
             ->get()
             ->keyBy('match_id');

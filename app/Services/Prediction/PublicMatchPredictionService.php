@@ -72,6 +72,14 @@ class PublicMatchPredictionService
             return null;
         }
 
+        // National leagues with their own results-only 1X2 model: the stored row (the one the home shows), never the core pipeline.
+        if (NationalPredictionService::supports($match->competition?->slug)) {
+            $row = app(NationalPredictionService::class)->stored($match);
+
+            return $row === null ? null : $this->format($row->only(['lambda_home', 'lambda_away', 'probability_home', 'probability_draw', 'probability_away']), $row->model_key, false, null, null)
+                + ['limited_history' => (bool) ($row->features_json['limited_history'] ?? false)];
+        }
+
         // Step 152: leagues of the national batch import are descriptive data - the models are not trained or validated for them.
         if (in_array((string) $match->competition?->slug, \App\Services\DataSources\ApiFootball\MatchDataScope::nationalImportSlugs(), true)) {
             return null;

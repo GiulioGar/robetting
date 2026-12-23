@@ -16,9 +16,9 @@
     $avgPts = fn (?array $r) => $r !== null && $r['played'] > 0 ? number_format($r['points'] / $r['played'], 2, ',', '') : '–';
 @endphp
 <section class="rb-sec" data-testid="public-prediction">
-    <div class="rb-sec__head">
+    <div class="rb-sec__head rb-sec__head--keep">
         <span class="rb-sec__ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 20V12M12 20V6M19 20v-9"/></svg></span>
-        <div><h2>Pronostico Robetting</h2><p>Chi vince? Le probabilità dell'esito finale (1X2)</p></div>
+        <div><h2>Pronostico Robetting @if($pp['limited_history'] ?? false)<span class="rb-tag rb-tag--warn" data-testid="prediction-limited" title="Almeno una delle due squadre ha giocato poche partite in questo campionato: stima meno sicura.">Storico limitato</span>@endif</h2><p>Chi vince? Le probabilità dell'esito finale (1X2)</p></div>
     </div>
     <div class="rb-pred">
         <div>
