@@ -540,9 +540,11 @@
         @include('matches.partials.home-competition-group', ['comp' => $entry['competition'], 'dayMatches' => $entry['matches'], 'competitionName' => $entry['competition']->name])
     @endforeach
 
-    {{-- Other competitions: collapsed by default (a new date is a new page load, so it always starts closed), grouped by country. --}}
+    {{-- Other competitions, grouped by country: collapsed when at least one main competition plays that day; fully open (block and countries)
+         when none does, so the day never looks empty. --}}
+    @php $otherOpen = count($homeMain) === 0; @endphp
     @if($homeOther['matchCount'] > 0)
-    <details class="rb-other" data-testid="home-other">
+    <details class="rb-other" data-testid="home-other"@if($otherOpen) open @endif>
         <summary class="rb-other__summary">
             <svg class="rb-other__globe" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.8 12h18.4M12 2.8c2.6 2.7 3.9 5.8 3.9 9.2s-1.3 6.5-3.9 9.2c-2.6-2.7-3.9-5.8-3.9-9.2S9.4 5.5 12 2.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
             <span class="rb-other__title">Altre competizioni</span>
@@ -551,7 +553,7 @@
         </summary>
         <div class="rb-other__body">
             @foreach($homeOther['countries'] as $country)
-            <details class="rb-country" data-testid="home-country" data-country="{{ \Illuminate\Support\Str::slug($country['name']) }}">
+            <details class="rb-country" data-testid="home-country" data-country="{{ \Illuminate\Support\Str::slug($country['name']) }}"@if($otherOpen) open @endif>
                 <summary class="rb-country__summary">
                     @if($country['flag'])<img class="rb-flag" src="{{ $country['flag'] }}" alt="" width="22" height="16" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">@endif
                     <span class="rb-country__name">{{ $country['name'] }}</span>

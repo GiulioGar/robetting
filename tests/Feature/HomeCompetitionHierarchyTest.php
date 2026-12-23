@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** UI/UX phase 3 - home hierarchy: eight main competitions always open, "Altre competizioni" grouped by country and closed by default. */
+/** UI/UX phase 3 - home hierarchy: eight main competitions always open, "Altre competizioni" grouped by country, closed by default and open on days without main competitions. */
 class HomeCompetitionHierarchyTest extends TestCase
 {
     use RefreshDatabase;
@@ -156,6 +156,18 @@ class HomeCompetitionHierarchyTest extends TestCase
         $this->assertStringNotContainsString('data-competition="premier-league"', substr($html, strpos($html, 'data-testid="home-other"')), 'a main competition never moves into the other block');
     }
 
+    public function test_other_competitions_start_fully_open_when_no_main_competition_plays_that_day(): void
+    {
+        $this->match('hungary-nb-i', 'NB I', $this->country('Hungary', 'HU'));
+        $this->match('test-belgium-first', 'Jupiler Pro League', $this->country('Belgium', 'BE'));
+        $this->match('serie-a', 'Serie A', $this->country('Italy', 'IT'), '2026-11-22 18:00:00');   // another day: does not count
+
+        $html = $this->html();
+
+        $this->assertMatchesRegularExpression('/<details class="rb-other"[^>]*\bopen\b/', $html);
+        $this->assertSame(2, preg_match_all('/<details class="rb-country"[^>]*\bopen\b/', $html), 'every country is open too');
+    }
+
     public function test_flags_use_the_stored_country_code_and_are_omitted_when_unknown(): void
     {
         $this->match('hungary-nb-i', 'NB I', $this->country('Hungary', 'HU'));
@@ -192,6 +204,7 @@ class HomeCompetitionHierarchyTest extends TestCase
         config(['api-football.results_only_competitions' => [88 => 'netherlands-eredivisie'], 'api-football.national_import.league_ids' => [88]]);
         $this->match('hungary-nb-i', 'NB I', $this->country('Hungary', 'HU'));
         $nat = $this->match('netherlands-eredivisie', 'Eredivisie', $this->country('Netherlands', 'NL'));
+        $this->match('serie-a', 'Serie A', $this->country('Italy', 'IT'));   // a main competition plays: the other block stays closed
 
         $html = $this->html();
 
@@ -259,6 +272,7 @@ class HomeCompetitionHierarchyTest extends TestCase
     {
         $this->match('hungary-nb-i', 'NB I', $this->country('Hungary', 'HU'));
         $this->match('test-belgium-first', 'Jupiler', $this->country('Belgium', 'BE'), '2026-11-22 18:00:00');
+        $this->match('serie-a', 'Serie A', $this->country('Italy', 'IT'), '2026-11-22 20:45:00');   // main competition only on the second day
 
         $day2 = $this->get(route('home', ['date' => '2026-11-22'], absolute: false))->assertOk()->getContent();
         $empty = $this->get(route('home', ['date' => '2026-12-25'], absolute: false))->assertOk()->getContent();

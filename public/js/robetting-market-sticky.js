@@ -23,11 +23,11 @@
         }
         return g;
     }
-    function reopen(g) {
-        if (!g || !other || !g.other) { return; }
-        other.open = true;
+    function reopen(g) {   // exact state, closed groups included: on days without main competitions the server renders every group open
+        if (!g || !other) { return; }
+        other.open = !!g.other;
         var cs = other.querySelectorAll('details.rb-country[data-country]');
-        for (var i = 0; i < cs.length; i++) { if (g.c && g.c.indexOf(cs[i].getAttribute('data-country')) !== -1) { cs[i].open = true; } }
+        for (var i = 0; i < cs.length; i++) { cs[i].open = !!g.c && g.c.indexOf(cs[i].getAttribute('data-country')) !== -1; }
     }
 
     function anchor() {
