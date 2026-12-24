@@ -447,6 +447,14 @@
         .rb-row__markets--final > .rb-duel, .rb-row__markets--final > .rb-out { width: auto; padding-left: 1.75rem; border-left: 1px solid var(--rb-line); }   /* right-aligned statistics, set off by the divider */
         .rb-row__markets--final > .rb-duel { flex: 0 1 24rem; }
     }
+    /* Narrow one-line cards (home with sidebar around 1200px, or groups nested in "Altre competizioni"): the real outcomes tighten,
+       otherwise the goal timeline would slide under the result. */
+    @container (min-width: 46.0625rem) and (max-width: 52rem) {
+        .rb-row__markets--final { gap: .75rem; }
+        .rb-row__markets--final > .rb-tl { min-width: 6rem; }
+        .rb-row__markets--final > .rb-out { gap: 1rem; padding-left: 1rem; }
+        .rb-row__markets--final .rb-out__goal { grid-template-columns: 6.9rem 3rem; gap: .75rem; }
+    }
     @container (max-width: 46rem) { .rb-row--cmp .rb-cmp-note { display: block; margin-left: auto; padding-right: .1rem; font-size: .62rem; font-weight: 500; color: #7b8c84; white-space: nowrap; } }   /* phones: the shared header is hidden, the note says it once per card */
     @container (max-width: 24rem) {   /* narrow phones (390 / 320): the two blocks share the row almost evenly and VALUE tightens so no column grows */
         .rb-has-cmp .rb-mkt--x12 { flex: 5 1 0; } .rb-has-cmp .rb-panel { flex: 4 1 0; }
