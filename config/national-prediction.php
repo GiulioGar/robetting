@@ -11,7 +11,33 @@ return [
     'public' => (bool) env('NATIONAL_PREDICTIONS_PUBLIC', true),
 
     // Leagues covered (competition slug). Over/Under and G/G are NOT supported: no out-of-sample gain over the league average.
-    'competitions' => ['turkey-super-lig'],
+    // Admission rule (walk-forward audit of 2026-12-24, 5169 matches of 39 leagues, same parameters everywhere): at least 100 matches of the
+    // previous season and a log loss below the league averages with the whole 95% bootstrap interval under zero.
+    // Waiting (interval still crosses zero): Netherlands, Croatia, Switzerland, Israel, Denmark. Not admitted: Portugal 2, Albania, Hungary (one
+    // season only). Review with new matches at the end of January 2027 (`robetting:national-1x2-preview --competition=<slug> --backtest`).
+    'competitions' => [
+        'turkey-super-lig',
+        'portugal-primeira-liga',
+        'belgium-jupiler-pro-league',
+        'scotland-premiership',
+        'greece-super-league-1',
+        'austria-bundesliga',
+        'czech-republic-czech-liga',
+        'poland-ekstraklasa',
+        'romania-liga-i',
+        'serbia-super-liga',
+        'bulgaria-first-league',
+        'ukraine-premier-league',
+        'slovakia-super-liga',
+        'slovenia-1-snl',
+        'bosnia-premijer-liga',
+        'cyprus-1-division',
+        'northern-ireland-premiership',
+        'azerbaijan-premyer-liqa',
+        'armenia-premier-league',
+        'andorra-1a-divisio',
+        'gibraltar-premier-division',
+    ],
 
     // Shrinkage of attack/defence towards the league average. Tuned ONLY on the five core leagues (744 walk-forward matches of 2026/27,
     // flat optimum 3-5, time decay did not help), never on the leagues above. Do not re-tune on them.

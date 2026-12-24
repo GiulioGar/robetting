@@ -106,12 +106,21 @@ class NationalPredictionServiceTest extends TestCase
     {
         $this->match($this->teams[1], $this->teams[2], Carbon::parse('2027-01-10 11:00:00'), 'scheduled');   // kickoff passed, status late
         $this->match($this->teams[1], $this->teams[2], Carbon::parse('2027-04-01 17:00:00'), 'scheduled');   // beyond the horizon
-        [$other, $season] = $this->league('belgium-jupiler-pro-league');
+        [$other, $season] = $this->league('netherlands-eredivisie');
         FootballMatch::create(['competition_id' => $other->id, 'season_id' => $season->id, 'home_team_id' => $this->teams[0]->id, 'away_team_id' => $this->teams[1]->id,
             'kickoff_at' => Carbon::parse('2027-01-15 17:00:00'), 'status' => 'scheduled']);
 
         $this->assertSame(1, $this->refresh()['eligible']);
         $this->assertSame(1, Prediction::count());
+    }
+
+    public function test_every_configured_league_is_a_known_national_import_and_the_core_leagues_are_never_listed(): void
+    {
+        $slugs = NationalPredictionService::publicSlugs();
+
+        $this->assertCount(21, array_unique($slugs));
+        $this->assertSame([], array_diff($slugs, \App\Services\DataSources\ApiFootball\MatchDataScope::nationalImportSlugs()));
+        $this->assertSame([], array_intersect($slugs, (array) config('api-football.core_leagues')));
     }
 
     public function test_too_few_training_matches_give_no_estimate(): void
