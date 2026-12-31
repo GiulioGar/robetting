@@ -1,4 +1,4 @@
-{{-- Confronto Squadre, ONE scope ($sc from MatchController::scopeData): season, form, latest matches, home/away, goal trends.
+{{-- Confronto Squadre, ONE scope ($sc from MatchController::scopeData): season, form with the latest matches, home/away, goal trends.
      Presentation only: every number comes from the scope data; the page header (toggle + teams) lives in show.blade.php. --}}
 @php
     $k = $sc['key'];
@@ -51,7 +51,6 @@
     $ic = [
         'goal'   => $sv('<circle cx="12" cy="12" r="9"/><path d="M12 7l3.5 2.5-1.3 4h-4.4l-1.3-4z"/><path d="M12 3v4M20.5 9.5l-5 0M3.5 9.5h5M7 20l2.8-6.5M17 20l-2.8-6.5"/>'),
         'shield' => $sv('<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>'),
-        'diff'   => $sv('<path d="M5 12h14M12 5v14"/>'),
         'avg'    => $sv('<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>'),
         'shot'   => $sv('<circle cx="15" cy="12" r="5"/><path d="M3 9h5M2 12h6M3 15h5"/>'),
         'target' => $sv('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
@@ -64,16 +63,12 @@
     $hs = $sc['season']['home']['summary']; $as = $sc['season']['away']['summary'];
     $ht = $sc['season']['home']['technical']; $at = $sc['season']['away']['technical'];
     $hasSeason = $hs['matches_played'] > 0 || $as['matches_played'] > 0;
-    $signed = fn (int $v) => ($v > 0 ? '+' : '') . $v;
-    // [label, icon, home value, away value, printed home, printed away, mirrored bar?]
+    // [label, icon, home value, away value]: averages per match, so teams with a different number of matches stay comparable.
     $groups = [
-        'Gol' => [
-            ['Gol fatti', 'goal', $hs['goals_for'], $as['goals_for'], (string) $hs['goals_for'], (string) $as['goals_for'], true],
-            ['Gol subiti', 'shield', $hs['goals_against'], $as['goals_against'], (string) $hs['goals_against'], (string) $as['goals_against'], true],
-            ['Differenza reti', 'diff', $hs['goal_difference'], $as['goal_difference'], $signed($hs['goal_difference']), $signed($as['goal_difference']), false],
-            ['Gol fatti a partita', 'avg', $hs['avg_goals_for'], $as['avg_goals_for'], $n2($hs['avg_goals_for']), $n2($as['avg_goals_for']), true],
-            ['Gol subiti a partita', 'avg', $hs['avg_goals_against'], $as['avg_goals_against'], $n2($hs['avg_goals_against']), $n2($as['avg_goals_against']), true],
-            ['Gol totali a partita', 'avg', $hs['avg_total_goals'], $as['avg_total_goals'], $n2($hs['avg_total_goals']), $n2($as['avg_total_goals']), true],
+        'Gol (a partita)' => [
+            ['Gol fatti', 'goal', $hs['avg_goals_for'], $as['avg_goals_for']],
+            ['Gol subiti', 'shield', $hs['avg_goals_against'], $as['avg_goals_against']],
+            ['Gol totali', 'avg', $hs['avg_total_goals'], $as['avg_total_goals']],
         ],
         'Tiri e calci d\'angolo (a partita)' => [
             ['Tiri', 'shot', $ht['avg_shots_for'] ?? null, $at['avg_shots_for'] ?? null],
@@ -103,7 +98,8 @@
         @foreach(['home' => $hs, 'away' => $as] as $side => $s)
         <div class="rb-cs-team rb-cs-team--{{ $side }}" data-team="{{ $side }}">
             <div class="rb-cs-team__id">{{ $logo('teams', $teamsCs[$side]['ext'], $teamsCs[$side]['name'], 'rb-cs-crest') }}<span>{{ $teamsCs[$side]['name'] }}</span></div>
-            <div class="rb-cs-team__pts"><b data-count>{{ $s['points'] }}</b><span>punti<small>in {{ $s['matches_played'] }} {{ $s['matches_played'] === 1 ? 'partita' : 'partite' }}</small></span></div>
+            @php $winPct = $s['matches_played'] > 0 ? $s['wins'] / $s['matches_played'] * 100 : null; @endphp
+            <div class="rb-cs-team__pts"><b data-count>{{ $sc['show_points'] ? $s['points'] : $pctTxt($winPct) }}</b><span>{{ $sc['show_points'] ? 'punti' : 'vittorie' }}<small>in {{ $s['matches_played'] }} {{ $s['matches_played'] === 1 ? 'partita' : 'partite' }}</small></span></div>
             {{ $wdl($s) }}
         </div>
         @endforeach
@@ -120,13 +116,13 @@
             @foreach($rows as $r)
                 @php
                     [$lbl, $icon, $hv, $av] = $r;
-                    $hp = $r[4] ?? $n2($hv); $ap = $r[5] ?? $n2($av); $bar = $r[6] ?? true;
+                    $hp = $n2($hv); $ap = $n2($av);
                     $mx = max(abs((float) ($hv ?? 0)), abs((float) ($av ?? 0)));
                 @endphp
                 <tr>
                     <td><span class="rb-cmp__lbl"><span class="rb-cmp__ic" aria-hidden="true">{!! $ic[$icon] !!}</span>{{ $lbl }}</span></td>
                     <td class="{{ $hv !== null && $av !== null && $hv > $av ? 'is-hi' : '' }}">{{ $hp }}</td>
-                    <td class="rb-cmp__mid">@if($bar && $hv !== null && $av !== null && $mx > 0 && $hv >= 0 && $av >= 0)<span class="rb-cmp__bar" aria-hidden="true"><span><i style="width: {{ number_format($hv / $mx * 100, 1, '.', '') }}%"></i></span><span><i style="width: {{ number_format($av / $mx * 100, 1, '.', '') }}%"></i></span></span>@endif</td>
+                    <td class="rb-cmp__mid">@if($hv !== null && $av !== null && $mx > 0 && $hv >= 0 && $av >= 0)<span class="rb-cmp__bar" aria-hidden="true"><span><i style="width: {{ number_format($hv / $mx * 100, 1, '.', '') }}%"></i></span><span><i style="width: {{ number_format($av / $mx * 100, 1, '.', '') }}%"></i></span></span>@endif</td>
                     <td class="{{ $hv !== null && $av !== null && $av > $hv ? 'is-hi' : '' }}">{{ $ap }}</td>
                 </tr>
             @endforeach
@@ -137,47 +133,28 @@
     @endif
 </section>
 
-{{-- 2. Forma recente --}}
-<section class="rb-sec rb-sec--cs" data-testid="cs-form-{{ $k }}">
-    <div class="rb-sec__head">
-        <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>') !!}</span>
-        <div><h2>Forma recente</h2><p>Passa sopra ai risultati per vedere la partita</p></div>
-    </div>
-    <div class="rb-two">
-        @foreach(['home', 'away'] as $side)
-        <div class="rb-cs-form rb-cs-form--{{ $side }}">
-            <div class="rb-cs-team__id">{{ $logo('teams', $teamsCs[$side]['ext'], $teamsCs[$side]['name'], 'rb-cs-crest rb-cs-crest--sm') }}<span>{{ $teamsCs[$side]['name'] }}</span></div>
-            @foreach(['last5' => 'Ultime 5', 'last10' => 'Ultime 10'] as $w => $wLabel)
-                @php $rowsW = $sc['tooltips'][$side][$w] ?? []; $fs = $sc['form'][$side][$w]['summary']; $max = 3 * count($rowsW); @endphp
-                <div class="rb-cs-form__w">
-                    <div class="rb-cs-form__h"><span>{{ $wLabel }}</span>@if($max > 0)<b>{{ $fs['points'] }}<small>/{{ $max }} punti</small></b>@endif</div>
-                    @if($rowsW === [])
-                        <span class="rb-cs-empty">Nessuna partita precedente.</span>
-                    @else
-                        <div class="rb-pills" data-form-window="{{ $w }}">@foreach($rowsW as $u){{ $tipPill($u) }}@endforeach</div>
-                        <div class="rb-cs-meter" aria-hidden="true"><i style="width: {{ number_format($fs['points'] / $max * 100, 1, '.', '') }}%"></i></div>
-                    @endif
-                </div>
-            @endforeach
-        </div>
-        @endforeach
-    </div>
-</section>
-
-{{-- 3. Ultime partite --}}
+{{-- 2. Forma recente: last 10 results + the latest 5 matches, both newest first --}}
 <section class="rb-sec rb-sec--cs" data-testid="recent-matches-{{ $k }}">
     <div class="rb-sec__head">
-        <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>') !!}</span>
-        <div><h2>Ultime partite</h2><p>Dalla più recente</p></div>
+        <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>') !!}</span>
+        <div><h2>Forma recente</h2><p>Dalla partita più recente: passa sopra o tocca un risultato per i dettagli</p></div>
     </div>
     <div class="rb-two">
         @foreach(['home', 'away'] as $side)
-        @php $rowsR = array_reverse($sc['recent'][$side]); @endphp
-        <div class="rb-cs-list">
+        @php
+            $rowsW = array_reverse($sc['tooltips'][$side]['last10'] ?? []); $rowsR = array_reverse($sc['recent'][$side]);
+            $fs = $sc['form'][$side]['last10']['summary']; $max = 3 * count($rowsW);
+        @endphp
+        <div class="rb-cs-form rb-cs-form--{{ $side }}">
             <div class="rb-cs-team__id">{{ $logo('teams', $teamsCs[$side]['ext'], $teamsCs[$side]['name'], 'rb-cs-crest rb-cs-crest--sm') }}<span>{{ $teamsCs[$side]['name'] }}</span></div>
-            @if($rowsR === [])
+            @if($rowsW === [])
                 <p class="rb-cs-empty">Nessuna partita precedente.</p>
             @else
+            <div class="rb-cs-form__w">
+                <div class="rb-cs-form__h"><span>{{ count($rowsW) === 1 ? 'Ultima partita' : 'Ultime ' . count($rowsW) }}</span><b>{{ $fs['points'] }}<small>/{{ $max }} punti</small></b></div>
+                <div class="rb-pills" data-form-window="last10">@foreach($rowsW as $u){{ $tipPill($u) }}@endforeach</div>
+                <div class="rb-cs-meter" aria-hidden="true"><i style="width: {{ number_format($fs['points'] / $max * 100, 1, '.', '') }}%"></i></div>
+            </div>
             <ol class="rb-cs-ms" data-testid="recent-{{ $k }}-{{ $side }}">
                 @foreach($rowsR as $i => $u)
                 @php $r = $vnp[$u['result']] ?? 'N'; $atHome = $u['venue'] === 'C'; @endphp
@@ -186,7 +163,7 @@
                     {{ $logo('teams', $atHome ? ($u['away_ext'] ?? null) : ($u['home_ext'] ?? null), $u['opponent'], 'rb-cs-crest rb-cs-crest--xs') }}
                     <span class="rb-cs-m__main">
                         <span class="rb-cs-m__opp">{{ $u['opponent'] }}</span>
-                        <span class="rb-cs-m__meta"><span class="rb-cs-m__ven" title="{{ $atHome ? 'In casa' : 'In trasferta' }}">{!! $ic[$atHome ? 'home' : 'away'] !!}{{ $atHome ? 'Casa' : 'Trasferta' }}</span>· {{ $u['competition'] ?? '' }}@if($u['phase_label']) · {{ $u['phase_label'] }}@endif · {{ $dayIt($u['date'], 'j M') }}</span>
+                        <span class="rb-cs-m__meta"><span class="rb-cs-m__ven" title="{{ $atHome ? 'In casa' : 'In trasferta' }}">{!! $ic[$atHome ? 'home' : 'away'] !!}{{ $atHome ? 'Casa' : 'Trasferta' }}</span>· {{ $dayIt($u['date'], 'j M') }} · {{ $u['competition'] ?? '' }}@if($u['phase_label']) · {{ $u['phase_label'] }}@endif</span>
                     </span>
                     <span class="rb-cs-m__score" aria-label="{{ $u['home'] }} {{ $u['home_score'] }}-{{ $u['away_score'] }} {{ $u['away'] }}">{{ str_replace('-', '–', $u['score']) }}</span>
                 </li>
@@ -198,7 +175,7 @@
     </div>
 </section>
 
-{{-- 4. In casa / In trasferta --}}
+{{-- 3. In casa / In trasferta --}}
 <section class="rb-sec rb-sec--cs" data-testid="cs-venue-{{ $k }}">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $ic['home'] !!}</span>
@@ -234,12 +211,11 @@
     </div>
 </section>
 
-{{-- 5. Tendenze gol --}}
+{{-- 4. Tendenze gol --}}
 @php
     $mh = $sc['season']['home']['market_trends']; $ma = $sc['season']['away']['market_trends'];
     $trendRows = [
         ['Segnano entrambe', $mh['btts']['yes'], $ma['btts']['yes']],
-        ['Almeno una squadra non segna', $mh['btts']['no'], $ma['btts']['no']],
         ['Almeno 2 gol', $mh['full_time_goals']['over_1_5'], $ma['full_time_goals']['over_1_5']],
         ['Almeno 3 gol', $mh['full_time_goals']['over_2_5'], $ma['full_time_goals']['over_2_5']],
         ['Almeno 4 gol', $mh['full_time_goals']['over_3_5'], $ma['full_time_goals']['over_3_5']],
@@ -265,9 +241,9 @@
             @php $hp = $th1['percentage']; $ap = $ta1['percentage']; @endphp
             <tr>
                 <td>{{ $lbl }}</td>
-                <td class="{{ $hp !== null && $ap !== null && $hp > $ap ? 'is-hi' : '' }}" title="{{ $th1['count'] }} partite su {{ $th1['total'] }}">{{ $pctTxt($hp) }}</td>
+                <td class="{{ $hp !== null && $ap !== null && $hp > $ap ? 'is-hi' : '' }}">{{ $pctTxt($hp) }}@if($hp !== null)<small>{{ $th1['count'] }} su {{ $th1['total'] }}</small>@endif</td>
                 <td class="rb-cmp__mid"><span class="rb-cmp__bar" aria-hidden="true"><span><i style="width: {{ number_format((float) $hp, 1, '.', '') }}%"></i></span><span><i style="width: {{ number_format((float) $ap, 1, '.', '') }}%"></i></span></span></td>
-                <td class="{{ $hp !== null && $ap !== null && $ap > $hp ? 'is-hi' : '' }}" title="{{ $ta1['count'] }} partite su {{ $ta1['total'] }}">{{ $pctTxt($ap) }}</td>
+                <td class="{{ $hp !== null && $ap !== null && $ap > $hp ? 'is-hi' : '' }}">{{ $pctTxt($ap) }}@if($ap !== null)<small>{{ $ta1['count'] }} su {{ $ta1['total'] }}</small>@endif</td>
             </tr>
         @endforeach
         </tbody>

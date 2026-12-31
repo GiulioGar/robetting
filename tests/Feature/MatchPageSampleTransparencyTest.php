@@ -185,12 +185,18 @@ class MatchPageSampleTransparencyTest extends TestCase
 
         $r = $this->get(route('matches.show', $this->match));
 
-        // fewer than 10 matches: the "Ultime 10" window simply shows the matches available, scored out of their maximum, no sample note
+        // fewer than 10 matches: the form window is titled with and shows the matches available, scored out of their maximum, no sample note
         $r->assertDontSee('data-testid="form-sample-note-home"', false);
         $r->assertDontSee('campione ridotto');
         $r->assertDontSee('Campione:');
         $this->assertCount(3, $r->viewData('scopes')['total']['tooltips']['away']['last10']);
         $r->assertSee('/9 punti', false);   // Ferencvarosi, 3 matches
+        $r->assertSee('<span>Ultime 3</span>', false);
+        // pills newest first, like the list under them
+        $html = $r->getContent();
+        $pills = substr($html, strpos($html, 'data-testid="recent-matches-total"'));
+        $pills = substr($pills, strpos($pills, 'rb-cs-form--away'));
+        $this->assertLessThan(strpos($pills, '09/07/2026" data-ftip="cs"'), strpos($pills, '15/10/2026" data-ftip="cs"'));
     }
 
     public function test_scope_selector_exposes_totale_and_competizione_with_their_own_samples(): void
@@ -265,6 +271,26 @@ class MatchPageSampleTransparencyTest extends TestCase
         $r->assertDontSee('data-testid="coverage-note-away"', false);
     }
 
+    public function test_points_only_inside_one_league_table_otherwise_share_of_wins(): void
+    {
+        $this->mockPrediction(true);
+        config(['api-football.core_leagues' => [135 => 'serie-a']]);
+        $showPoints = fn () => $this->get(route('matches.show', $this->match))->viewData('scopes')['competition']['show_points'];
+
+        $r = $this->get(route('matches.show', $this->match));
+        $this->assertFalse($r->viewData('scopes')['total']['show_points']);   // competitions mixed together
+        $this->assertTrue($r->viewData('scopes')['competition']['show_points']);   // UEFA league stage
+        $r->assertSee('>67%</b><span>vittorie<small>in 3 partite', false);   // Ferencvarosi: 2 wins out of 3
+        $r->assertSee('>3</b><span>punti<small>in 1 partita', false);
+
+        $this->match->update(['round' => 'Round of 16']);
+        $this->assertFalse($showPoints());
+        $this->c->update(['slug' => 'coppa-italia']);
+        $this->assertFalse($showPoints());
+        $this->c->update(['slug' => 'serie-a']);
+        $this->assertTrue($showPoints());
+    }
+
     public function test_unavailable_statistics_are_not_replaced_by_zero(): void
     {
         $this->mockPrediction(true);
@@ -274,7 +300,7 @@ class MatchPageSampleTransparencyTest extends TestCase
         // no match_statistics in the fixture: the shots/corners/cards rows are left out (never shown as 0,00)
         $this->assertStringNotContainsString('Tiri e calci d&#039;angolo', $html);
         $this->assertDoesNotMatchRegularExpression('#Tiri</span></td>\s*<td[^>]*>0,00#', $html);
-        $this->assertStringContainsString('Gol fatti a partita', $html);
+        $this->assertStringContainsString('Gol (a partita)', $html);
     }
 
     public function test_fallback_estimate_shows_no_system_text(): void

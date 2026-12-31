@@ -23,6 +23,7 @@ use App\Services\Analytics\TeamOpponentQualityCalculator;
 use App\Services\Analytics\TeamStrengthComparisonCalculator;
 use App\Services\Analytics\TeamTimeDecayedPerformanceCalculator;
 use App\Models\Prediction;
+use App\Services\Matches\ConfirmedZeroCards;
 use App\Services\Matches\HomeFinishedMarketResolver;
 use App\Services\Matches\HomeFinishedTimeline;
 use App\Services\Matches\MatchMarketOddsBuilder;
@@ -1057,6 +1058,9 @@ class MatchController extends Controller
 
         $headToHead = HeadToHeadCalculator::calculate($h2hMatches, $match->home_team_id, $match->away_team_id);
 
+        // Descriptive scopes only: a card count left empty by the provider is 0 when the match events confirm it.
+        $scopeStatistics = ConfirmedZeroCards::apply($matchStatistics);
+
         $homeScheduleLoad = TeamScheduleLoadCalculator::calculate(
             $this->scheduleHistory($match, $match->home_team_id),
             $match->kickoff_at ?? now(),
@@ -1237,9 +1241,9 @@ class MatchController extends Controller
             'publicPrediction'            => $publicPrediction,
             // Descriptive statistics, two scopes (Totale | Competizione): same definition for every block, descriptive only.
             'scopes'                      => [
-                'total'       => $this->scopeData('total', 'Totale', $match, $matchStatistics,
+                'total'       => $this->scopeData('total', 'Totale', $match, $scopeStatistics,
                     $homeTotalSeason, $awayTotalSeason, $homeAll, $awayAll, $homeAll, $awayAll),
-                'competition' => $this->scopeData('competition', 'Competizione', $match, $matchStatistics,
+                'competition' => $this->scopeData('competition', 'Competizione', $match, $scopeStatistics,
                     $homeSeasonSet, $awaySeasonSet, $homeSeasonSet, $awaySeasonSet, $homeAll, $awayAll),
             ],
             // UEFA fixtures only: phase of this match (descriptive, not a model input).
@@ -1303,6 +1307,9 @@ class MatchController extends Controller
         return [
             'key'   => $key,
             'label' => $label,
+            // Points only mean something inside one league table: a national league or a UEFA league stage, never mixed competitions or cups.
+            'show_points' => $key === 'competition' && (in_array($match->competition?->slug, $coreSlugs, true)
+                || (UefaPhase::isUefaClubSlug($match->competition?->slug) && UefaPhase::fromRound($match->round) === 'league_stage')),
             'season' => [
                 'home' => TeamAnalyticsCalculator::calculate($homeSeason, $homeId, $stats),
                 'away' => TeamAnalyticsCalculator::calculate($awaySeason, $awayId, $stats),
