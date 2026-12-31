@@ -6,6 +6,7 @@ use App\Models\Competition;
 use App\Models\Country;
 use App\Models\DataSource;
 use App\Models\FootballMatch;
+use App\Models\MatchEvent;
 use App\Models\MatchPlayerStatistic;
 use App\Models\MatchStatistic;
 use App\Models\Player;
@@ -98,6 +99,37 @@ class MatchDetailsBuilderTest extends TestCase
         $this->assertSame([$players[8]->id, $players[9]->id, $players[10]->id], array_column($xi['lines']['F'], 'player_id'));
         $this->assertSame([$ids[0] => 1, $ids[1] => 0, $ids[2] => null], $xi['changes']);
         $this->assertSame([], B::usualEleven($b->id, $ids)['lines']);
+
+        // Goals: home at 10', away at 90' (stoppage). The third match has an incomplete feed and is not counted: too few matches left.
+        $goal = fn ($m, $team, $minute, $k, $detail = []) => MatchEvent::create(['match_id' => $m->id, 'data_source_id' => $ds->id, 'event_type' => 'goal',
+            'minute' => $minute, 'team_id' => $team->id, 'source_event_key' => "k$k", 'detail' => $detail]);
+        foreach ($matches as $k => $m) {
+            $goal($m, $a, 10, "a$k");
+            if ($k < 2) {
+                $goal($m, $b, 90, "b$k");
+            }
+        }
+        $this->assertNull(B::goalTiming($a->id, $matches));
+        $goal($matches[2], $b, 90, 'b2');
+        $goal($matches[2], $b, 120, 's', ['comments' => 'Penalty Shootout']);
+        $t = B::goalTiming($a->id, $matches);
+        $this->assertSame([3, 0, 0, 0, 0, 0], $t['for']);
+        $this->assertSame([0, 0, 0, 0, 0, 3], $t['against']);
+        $this->assertSame([3, 3, 0, 0, null], [$t['matches'], $t['first'], $t['first_won'], $t['conceded_first'], $t['peak_for']]);
+        $this->assertSame([0, 3], [B::goalTiming($b->id, $matches)['first'], B::goalTiming($b->id, $matches)['conceded_first']]);
+
+        // Leaders: 0 is "not rated"; whoever played the latest match for another team is left out.
+        MatchPlayerStatistic::where('player_id', $players[2]->id)->update(['games_rating' => 7.5, 'goals_scored' => 2]);
+        MatchPlayerStatistic::where('player_id', $players[3]->id)->update(['games_rating' => 0]);
+        MatchPlayerStatistic::where('player_id', $players[4]->id)->update(['games_rating' => 9, 'goals_scored' => 5]);
+        MatchPlayerStatistic::where('player_id', $players[4]->id)->where('match_id', $matches[2]->id)->update(['team_id' => $b->id]);
+        $l = B::leaders($a->id, $matches);
+        $this->assertSame([$players[2]->id], array_column($l['rated'], 'player_id'));
+        $this->assertSame(7.5, $l['team_rating']);
+        $goals = collect($l['categories'])->firstWhere('key', 'goals');
+        $this->assertSame([[$players[2]->id, 6]], array_map(fn ($x) => [$x['player_id'], $x['value']], $goals['top']));
+        $this->assertNull(B::leaders($a->id, collect()));
+        MatchPlayerStatistic::where('player_id', $players[4]->id)->update(['team_id' => $a->id]);
 
         $style = collect(B::style($a->id, $matches, $b->id, $matches, $stats))->keyBy('key');
         $rows = collect($style['possession']['rows'])->keyBy('key');

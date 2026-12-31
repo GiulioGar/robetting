@@ -2,6 +2,7 @@
 
 namespace App\Services\Matches;
 
+use App\Models\MatchEvent;
 use App\Models\MatchPlayerStatistic;
 use App\Services\Analytics\TeamEloCalculator;
 use Illuminate\Support\Collection;
@@ -355,6 +356,105 @@ class MatchDetailsBuilder
         }
 
         return $out;
+    }
+
+    /**
+     * When a team scores and concedes: goals per 15-minute band of regulation time (stoppage time belongs to its half), and how
+     * often it scores first. Only matches whose recorded goals reproduce the 90-minute score are counted.
+     *
+     * @param  Collection<int, mixed>  $matches  finished matches of the team
+     * @return array<string, mixed>|null  null = fewer than MIN_MATCHES usable matches
+     */
+    public static function goalTiming(int $teamId, Collection $matches): ?array
+    {
+        $events = $matches->isEmpty() ? collect() : MatchEvent::whereIn('match_id', $matches->pluck('id'))->whereIn('event_type', ['goal', 'own_goal'])
+            ->whereBetween('minute', [1, 90])->orderBy('minute')->orderBy('id')->get(['id', 'match_id', 'minute', 'team_id', 'detail'])
+            ->reject(fn ($e) => ($e->detail['comments'] ?? null) === 'Penalty Shootout')->groupBy('match_id');
+        $for = $against = array_fill(0, 6, 0);
+        $n = $first = $scoredFirstWon = $goalless = 0;
+        foreach ($matches as $m) {
+            $goals = $events->get($m->id, collect());
+            // The provider credits an own goal to the team that benefits from it.
+            if ($goals->where('team_id', $m->home_team_id)->count() !== (int) $m->home_score_ft
+                || $goals->where('team_id', $m->away_team_id)->count() !== (int) $m->away_score_ft) {
+                continue;
+            }
+            $n++;
+            foreach ($goals as $g) {
+                $band = min(5, intdiv((int) $g->minute - 1, 15));
+                (int) $g->team_id === $teamId ? $for[$band]++ : $against[$band]++;
+            }
+            if ($goals->isEmpty()) {
+                $goalless++;
+            } elseif ((int) $goals->first()->team_id === $teamId) {
+                $first++;
+                $diff = (int) $m->home_score_ft - (int) $m->away_score_ft;
+                $scoredFirstWon += ((int) $m->home_team_id === $teamId ? $diff : -$diff) > 0 ? 1 : 0;
+            }
+        }
+        if ($n < self::MIN_MATCHES) {
+            return null;
+        }
+        // The band is named only when it stands out: a single maximum on at least five goals.
+        $peak = fn (array $v): ?int => array_sum($v) >= 5 && count(array_keys($v, max($v))) === 1 ? array_search(max($v), $v, true) : null;
+
+        return ['matches' => $n, 'for' => $for, 'against' => $against, 'peak_for' => $peak($for), 'peak_against' => $peak($against),
+            'first' => $first, 'first_won' => $scoredFirstWon, 'conceded_first' => $n - $first - $goalless];
+    }
+
+    /** Season leaders: [key, label, column]. */
+    private const LEADERS = [
+        ['goals', 'Gol', 'goals_scored'], ['assists', 'Assist', 'goals_assists'], ['on_target', 'Tiri in porta', 'shots_on_target'],
+        ['key_passes', 'Passaggi che portano al tiro', 'passes_key'], ['dribbles', 'Dribbling riusciti', 'dribbles_success'],
+        ['tackles', 'Contrasti', 'tackles_total'], ['interceptions', 'Palloni intercettati', 'tackles_interceptions'],
+    ];
+
+    /**
+     * The best players of the team this season: average rating (podium) and totals per category.
+     * Players whose latest match before this one was with another team are left out.
+     *
+     * @param  Collection<int, mixed>  $matches  matches of the season before this one
+     * @return array{team_rating: ?float, rated: list<array<string, mixed>>, categories: list<array<string, mixed>>}|null
+     */
+    public static function leaders(int $teamId, Collection $matches): ?array
+    {
+        if ($matches->isEmpty()) {
+            return null;
+        }
+        $sums = collect(self::LEADERS)->map(fn ($c) => 'COALESCE(SUM(' . $c[2] . '),0) ' . $c[0])->implode(', ');
+        $rows = MatchPlayerStatistic::whereIn('match_id', $matches->pluck('id'))->where('team_id', $teamId)->where('games_minutes', '>', 0)
+            ->groupBy('player_id')
+            // A rating of 0 means "not rated" for this provider.
+            ->selectRaw('player_id, COUNT(DISTINCT match_id) played, SUM(games_minutes) minutes, AVG(NULLIF(games_rating,0)) rating, COUNT(NULLIF(games_rating,0)) rated, ' . $sums)
+            ->get();
+        if ($rows->isEmpty()) {
+            return null;
+        }
+        $lastTeam = DB::table('match_player_statistics as p')->join('matches as m', 'm.id', '=', 'p.match_id')
+            ->whereIn('p.player_id', $rows->pluck('player_id'))
+            ->whereBetween('m.kickoff_at', [$matches->min('kickoff_at'), $matches->max('kickoff_at')])
+            ->orderBy('m.kickoff_at')->pluck('p.team_id', 'p.player_id');
+        $rows = $rows->filter(fn ($r) => (int) ($lastTeam[$r->player_id] ?? $teamId) === $teamId)->values();
+
+        $teamMatches = max(1, MatchPlayerStatistic::whereIn('match_id', $matches->pluck('id'))->where('team_id', $teamId)->distinct()->count('match_id'));
+        $regular = $rows->filter(fn ($r) => $r->rated >= self::MIN_MATCHES && $r->minutes >= 0.3 * 90 * $teamMatches);
+        $weight = $regular->sum('minutes');
+
+        $categories = [];
+        foreach (self::LEADERS as [$key, $label]) {
+            $top = $rows->filter(fn ($r) => $r->{$key} > 0)->sortBy([[$key, 'desc'], ['minutes', 'asc'], ['player_id', 'asc']])->take(3)
+                ->map(fn ($r) => ['player_id' => (int) $r->player_id, 'value' => (int) $r->{$key}, 'played' => (int) $r->played])->values()->all();
+            if ($top !== []) {
+                $categories[] = ['key' => $key, 'label' => $label, 'top' => $top];
+            }
+        }
+
+        return [
+            'team_rating' => $weight > 0 ? $regular->sum(fn ($r) => $r->rating * $r->minutes) / $weight : null,
+            'rated' => $regular->sortBy([['rating', 'desc'], ['minutes', 'desc']])->take(3)
+                ->map(fn ($r) => ['player_id' => (int) $r->player_id, 'rating' => (float) $r->rating, 'played' => (int) $r->played])->values()->all(),
+            'categories' => $categories,
+        ];
     }
 
     /** Rating of a team in the given map, or the starting value. */

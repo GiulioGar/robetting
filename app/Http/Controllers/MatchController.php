@@ -708,12 +708,12 @@ class MatchController extends Controller
      *
      * @return array<int, array{player_id: int, name: string, role: ?string, photo: ?string, absent: bool}>
      */
-    private function detailPlayers(FootballMatch $match, array $eleven, array $load, array $availability, Collection $matchIds): array
+    private function detailPlayers(FootballMatch $match, array $eleven, array $load, array $availability, Collection $matchIds, Collection $extraIds): array
     {
         $absent = collect($availability)->flatMap(fn ($a) => array_column($a['absentees'], 'player_id'))->map(fn ($id) => (int) $id);
         $ids = collect($load)->flatMap(fn (array $rows) => array_keys(array_filter($rows, fn ($r) => ($r['minutes_last_5_matches'] ?? 0) > 0)))
             ->merge(collect($eleven)->flatMap(fn ($e) => collect($e['lines'])->flatten(1)->pluck('player_id')))
-            ->merge($absent)->unique()->values();
+            ->merge($absent)->merge($extraIds)->unique()->values();
         $players = $ids->isEmpty() ? collect() : Player::whereIn('id', $ids)->get(['id', 'name', 'position', 'photo_url'])->keyBy('id');
         $apiIds = $this->apiPlayerIds($ids);
         $short = MatchDetailsBuilder::shortNames([(int) $match->home_team_id, (int) $match->away_team_id], $matchIds, $apiIds->values());
@@ -1179,8 +1179,14 @@ class MatchController extends Controller
             'home' => MatchDetailsBuilder::usualEleven((int) $match->home_team_id, $homeAll->reverse()->pluck('id')->values()),
             'away' => MatchDetailsBuilder::usualEleven((int) $match->away_team_id, $awayAll->reverse()->pluck('id')->values()),
         ];
+        $seasonLeaders = [
+            'home' => MatchDetailsBuilder::leaders((int) $match->home_team_id, $homeTotalSeason),
+            'away' => MatchDetailsBuilder::leaders((int) $match->away_team_id, $awayTotalSeason),
+        ];
+        $leaderIds = collect($seasonLeaders)->filter()->flatMap(fn ($l) => array_merge(array_column($l['rated'], 'player_id'),
+            collect($l['categories'])->flatMap(fn ($c) => array_column($c['top'], 'player_id'))->all()));
         $detailPlayers = $this->detailPlayers($match, $usualEleven, ['home' => $homePlayerLoad, 'away' => $awayPlayerLoad],
-            ['home' => $homeAvailability, 'away' => $awayAvailability], $homeAll->slice(-60)->merge($awayAll->slice(-60))->pluck('id')->unique()->values());
+            ['home' => $homeAvailability, 'away' => $awayAvailability], $homeAll->slice(-60)->merge($awayAll->slice(-60))->pluck('id')->unique()->values(), $leaderIds);
         $keyPlayers   = $this->keyPlayers(['home' => $homePlayerLoad, 'away' => $awayPlayerLoad], $detailPlayers);
 
         $homeAbsenceImpact = TeamAbsenceImpactCalculator::calculateForMatch($match, $match->home_team_id);
@@ -1247,6 +1253,11 @@ class MatchController extends Controller
                 'away' => array_reverse($this->matchRows($awayAll->whereIn('id', array_keys($usualEleven['away']['changes']))->values(), (int) $match->away_team_id)),
             ],
             'players'   => $detailPlayers,
+            'leaders'   => $seasonLeaders,
+            'timing'    => [
+                'home' => MatchDetailsBuilder::goalTiming((int) $match->home_team_id, $homeTotalSeason),
+                'away' => MatchDetailsBuilder::goalTiming((int) $match->away_team_id, $awayTotalSeason),
+            ],
             'strength'  => $strengthScale,
             'opponents' => [
                 'home' => MatchDetailsBuilder::opponents($rowsOf($homeAll, $homeLast5, (int) $match->home_team_id), $sharedElo, $strengthScale),

@@ -1,4 +1,4 @@
-{{-- Statistiche Dettagliate, public blocks: playing style, tiredness, most used players, usual line-up, absences, team strength.
+{{-- Statistiche Dettagliate, public blocks: playing style, goal timing, tiredness, season leaders, most used players, usual line-up, absences, team strength.
      Presentation only: every number and level comes from the controller (MatchDetailsBuilder). The technical blocks (E1-E12) are
      shown only with ?debug_stats=1. --}}
 @php
@@ -60,7 +60,50 @@
 </section>
 @endif
 
-{{-- 2. Riposo e calendario --}}
+{{-- 2. Quando segnano --}}
+@if(array_filter($md['timing']) !== [])
+@php
+    $bands = ['1-15', '16-30', '31-45', '46-60', '61-75', '76-90'];
+    $tMax = max(1, ...array_map(fn ($x) => $x === null ? 0 : max(max($x['for']), max($x['against'])), array_values($md['timing'])));
+    $goals = fn (int $n) => $n === 1 ? '1 gol' : $n . ' gol';
+@endphp
+<section class="rb-sec rb-sec--cs" data-testid="dt-timing">
+    <div class="rb-sec__head">
+        <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>') !!}</span>
+        <div><h2>Quando segnano e quando subiscono</h2><p>Gol di questa stagione per minuto di gioco, tutte le competizioni</p></div>
+    </div>
+    <div class="rb-gt-lg"><span><i class="f"></i>Gol fatti</span><span><i class="a"></i>Gol subiti</span></div>
+    <div class="rb-two">
+        @foreach($dtTeams as $side => $t)
+        @php $g = $md['timing'][$side]; @endphp
+        <div class="rb-cs-form rb-cs-form--{{ $side }}" data-team="{{ $side }}">
+            {{ $teamHead($t) }}
+            @if($g === null)
+                <p class="rb-cs-empty">Dati sui minuti dei gol non disponibili.</p>
+            @else
+            <div class="rb-gt">
+                @foreach($bands as $i => $band)
+                @php $gf = $g['for'][$i]; $ga = $g['against'][$i]; @endphp
+                <div class="rb-gt__c {{ $i === 3 ? 'is-half' : '' }}" tabindex="0" title="Dal {{ str_replace('-', '° al ', $band) }}° minuto: {{ $goals($gf) }} fatti, {{ $goals($ga) }} subiti" aria-label="Dal {{ str_replace('-', ' al ', $band) }} minuto: {{ $gf }} fatti, {{ $ga }} subiti">
+                    <span class="rb-gt__up"><b>{{ $gf }}</b><i style="height: {{ $w($gf / $tMax * 100) }}%"></i></span>
+                    <small>{{ $band }}'</small>
+                    <span class="rb-gt__dn"><i style="height: {{ $w($ga / $tMax * 100) }}%"></i><b>{{ $ga }}</b></span>
+                </div>
+                @endforeach
+            </div>
+            <ul class="rb-gt-f">
+                @if($g['peak_for'] !== null)<li>Segna soprattutto tra il {{ str_replace('-', '° e il ', $bands[$g['peak_for']]) }}° minuto: <b>{{ $g['for'][$g['peak_for']] }} gol su {{ array_sum($g['for']) }}</b></li>@endif
+                @if($g['peak_against'] !== null)<li>Subisce soprattutto tra il {{ str_replace('-', '° e il ', $bands[$g['peak_against']]) }}° minuto: <b>{{ $g['against'][$g['peak_against']] }} gol su {{ array_sum($g['against']) }}</b></li>@endif
+                <li>Segna per prima in <b>{{ $g['first'] }} {{ $g['first'] === 1 ? 'partita' : 'partite' }} su {{ $g['matches'] }}</b>@if($g['first'] > 0), e di queste ne ha {{ $g['first_won'] === 1 ? 'vinta 1' : 'vinte ' . $g['first_won'] }}@endif</li>
+            </ul>
+            @endif
+        </div>
+        @endforeach
+    </div>
+</section>
+@endif
+
+{{-- 3. Riposo e calendario --}}
 @php
     $wh = $md['workload']['home']; $wa = $md['workload']['away'];
     $restTxt = $wh === null || $wa === null ? 'Quanto hanno giocato nell\'ultimo mese'
@@ -105,7 +148,55 @@
     <p class="rb-dt-note">Contano le partite con il club: gli impegni dei giocatori in nazionale non sono compresi.</p>
 </section>
 
-{{-- 3. Giocatori più utilizzati --}}
+{{-- 4. I protagonisti della stagione --}}
+@if(array_filter($md['leaders']) !== [])
+<section class="rb-sec rb-sec--cs" data-testid="dt-leaders">
+    <div class="rb-sec__head">
+        <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>') !!}</span>
+        <div><h2>I protagonisti della stagione</h2><p>I voti medi più alti e i migliori di ogni specialità, tutte le competizioni</p></div>
+    </div>
+    <div class="rb-two">
+        @foreach($dtTeams as $side => $t)
+        @php $l = $md['leaders'][$side]; @endphp
+        <div class="rb-cs-form rb-cs-form--{{ $side }}" data-team="{{ $side }}">
+            {{ $teamHead($t) }}
+            @if($l === null)
+                <p class="rb-cs-empty">Dati sui giocatori non disponibili.</p>
+            @else
+            @if(count($l['rated']) === 3)
+            <div class="rb-dt-cap">Voto medio più alto @if($l['team_rating'] !== null) (media della squadra: <b>{{ $nf($l["team_rating"], 2) }}</b>)@endif</div>
+            <div class="rb-pod">
+                @foreach([1, 0, 2] as $pos)
+                @php $x = $l['rated'][$pos]; $p = $people[$x['player_id']]; @endphp
+                <div class="rb-pod__p rb-pod__p--{{ $pos + 1 }}" title="{{ $p['name'] }}: voto medio {{ $nf($x['rating'], 2) }} in {{ $x['played'] }} partite">
+                    {{ $face($p['name'], $p['photo']) }}
+                    <b>{{ $p['name'] }}</b>
+                    @if($p['absent'])<em class="rb-abs__why rb-abs__gi--inj">Assente</em>@endif
+                    <span class="rb-pod__s"><strong>{{ $nf($x['rating'], 2) }}</strong></span>
+                </div>
+                @endforeach
+            </div>
+            @endif
+            <ul class="rb-ld">
+                @foreach($l['categories'] as $c)
+                @php $x = $c['top'][0]; $p = $people[$x['player_id']]; $rest = array_slice($c['top'], 1); @endphp
+                <li data-leader="{{ $c['key'] }}">
+                    {{ $face($p['name'], $p['photo']) }}
+                    <span class="rb-ld__m"><small>{{ $c['label'] }}</small><b>{{ $p['name'] }}@if($p['absent']) <em class="rb-abs__why rb-abs__gi--inj">Assente</em>@endif</b>
+                        @if($rest !== [])<small>poi {{ collect($rest)->map(fn ($r) => $people[$r['player_id']]['name'] . ' ' . $r['value'])->implode(', ') }}</small>@endif</span>
+                    <strong>{{ $x['value'] }}</strong>
+                </li>
+                @endforeach
+            </ul>
+            @endif
+        </div>
+        @endforeach
+    </div>
+    <p class="rb-dt-note">Il voto va da 0 a 10. Conta solo chi ha giocato almeno il 30% dei minuti della squadra; le altre voci sono totali della stagione.</p>
+</section>
+@endif
+
+{{-- 5. Giocatori più utilizzati --}}
 <section class="rb-sec rb-sec--cs" data-testid="dt-players">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 15c2 .8 3.2 2.5 3.5 5"/>') !!}</span>
@@ -137,7 +228,7 @@
     </div>
 </section>
 
-{{-- 4. Formazione abituale --}}
+{{-- 6. Formazione abituale --}}
 <section class="rb-sec rb-sec--cs" data-testid="dt-lineup">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 12h16"/><circle cx="12" cy="12" r="2.5"/><path d="M9 3v3h6V3M9 21v-3h6v3"/>') !!}</span>
@@ -191,7 +282,7 @@
     <p class="rb-dt-note">Il numero sotto la foto indica quante volte il giocatore è partito titolare. Bordo verde: sempre titolare.</p>
 </section>
 
-{{-- 5. Assenze --}}
+{{-- 7. Assenze --}}
 <section class="rb-sec rb-sec--cs" id="disponibilita-rosa" data-testid="dt-absences">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<path d="M12 6v12M6 12h12"/><rect x="3" y="3" width="18" height="18" rx="5"/>') !!}</span>
@@ -240,7 +331,7 @@
     @endif
 </section>
 
-{{-- 6. Forza delle squadre --}}
+{{-- 8. Forza delle squadre --}}
 @php
     $st = $md['strength']; $mvH = $dtTeams['home']['mv']; $mvA = $dtTeams['away']['mv'];
     $compName = $match->competition->name; $gapTxt = 'Il valore delle due rose';
