@@ -75,7 +75,7 @@ class MatchPageScheduleLoadTest extends TestCase
 
     public function test_view_receives_home_and_away_schedule_load(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('homeScheduleLoad');
@@ -88,7 +88,7 @@ class MatchPageScheduleLoadTest extends TestCase
 
     public function test_no_history_gives_null_rest_days_and_zero_counts(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('homeScheduleLoad', [
@@ -127,7 +127,7 @@ class MatchPageScheduleLoadTest extends TestCase
             'away_score_ft'  => 0,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('homeScheduleLoad.rest_days', 5);
@@ -166,7 +166,7 @@ class MatchPageScheduleLoadTest extends TestCase
             'away_score_ft'  => 2,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('awayScheduleLoad.matches_last_7_days', 2);
@@ -192,7 +192,7 @@ class MatchPageScheduleLoadTest extends TestCase
             'away_score_ft'  => 0,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         // With no valid previous matches, rest_days must be null
@@ -234,7 +234,7 @@ class MatchPageScheduleLoadTest extends TestCase
             'away_score_ft'  => 1,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('homeScheduleLoad.rest_days', 3);
@@ -264,7 +264,7 @@ class MatchPageScheduleLoadTest extends TestCase
             'status'         => 'walkover',
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         // Both statuses contribute to home team's count
@@ -279,7 +279,7 @@ class MatchPageScheduleLoadTest extends TestCase
 
     public function test_section_labels_visible_in_html(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Carico recente');
@@ -306,7 +306,7 @@ class MatchPageScheduleLoadTest extends TestCase
             'away_score_ft'  => 1,
         ]);
 
-        $response = $this->get(route('matches.show', $finishedMatch));
+        $response = $this->get(route('matches.show', [$finishedMatch, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertDontSee('Carico recente');

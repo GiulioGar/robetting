@@ -127,7 +127,7 @@ class MatchPageRecentPerformanceTest extends TestCase
 
     public function test_section_heading_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertSee('Prestazione recente');
     }
@@ -138,7 +138,7 @@ class MatchPageRecentPerformanceTest extends TestCase
 
     public function test_ultime_5_tab_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertSee('Ultime 5');
     }
@@ -149,7 +149,7 @@ class MatchPageRecentPerformanceTest extends TestCase
 
     public function test_ultime_10_tab_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertSee('Ultime 10');
     }
@@ -160,7 +160,7 @@ class MatchPageRecentPerformanceTest extends TestCase
 
     public function test_ultime_in_casa_label_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertSee('in casa');
     }
@@ -172,7 +172,7 @@ class MatchPageRecentPerformanceTest extends TestCase
 
     public function test_sede_del_match_tab_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertSee('Sede del match');
     }
@@ -187,7 +187,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-01 20:00:00', 2, 0);
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-08 20:00:00', 4, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeLast5Analytics');
@@ -206,7 +206,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-08 20:00:00', 3, 0);
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-15 20:00:00', 1, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('awayLast5Analytics');
@@ -226,7 +226,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $this->addStats($m1, ['home_shots' => 12, 'away_shots' => 6, 'home_shots_on_target' => 5, 'away_shots_on_target' => 2, 'home_corners' => 6, 'away_corners' => 3, 'home_fouls' => 10, 'away_fouls' => 12]);
         $this->addStats($m2, ['home_shots' => 8,  'away_shots' => 4, 'home_shots_on_target' => 3, 'away_shots_on_target' => 1, 'home_corners' => 4, 'away_corners' => 2, 'home_fouls' => 8,  'away_fouls' => 10]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeLast5Analytics');
@@ -244,7 +244,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $m1 = $this->played($this->homeTeam, $this->awayTeam, '2026-08-01 20:00:00', 1, 0);
         $this->addStats($m1, ['home_shots' => 10, 'away_shots' => 4, 'home_shots_on_target' => 4, 'away_shots_on_target' => 2, 'home_corners' => 5, 'away_corners' => 3, 'home_fouls' => 10, 'away_fouls' => 10]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeLast5Analytics');
@@ -260,7 +260,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $m1 = $this->played($this->homeTeam, $this->awayTeam, '2026-08-01 20:00:00', 1, 0);
         $this->addStats($m1, ['home_shots' => 10, 'away_shots' => 6, 'home_shots_on_target' => 6, 'away_shots_on_target' => 2, 'home_corners' => 5, 'away_corners' => 3, 'home_fouls' => 10, 'away_fouls' => 10]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeLast5Analytics');
@@ -278,7 +278,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-01 20:00:00', 3, 0);
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-08 20:00:00', 1, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeLast5Analytics');
@@ -295,7 +295,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $m1 = $this->played($this->homeTeam, $this->awayTeam, '2026-08-01 20:00:00', 1, 0);
         $this->addStats($m1, ['home_shots' => 12, 'away_shots' => 6, 'home_shots_on_target' => 5, 'away_shots_on_target' => 2, 'home_corners' => 5, 'away_corners' => 3, 'home_fouls' => 10, 'away_fouls' => 10]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeLast5Analytics');
@@ -312,7 +312,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $m1 = $this->played($this->homeTeam, $this->awayTeam, '2026-08-01 20:00:00', 1, 0);
         $this->addStats($m1, ['home_shots' => 10, 'away_shots' => 6, 'home_shots_on_target' => 5, 'away_shots_on_target' => 1, 'home_corners' => 5, 'away_corners' => 3, 'home_fouls' => 10, 'away_fouls' => 10]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeLast5Analytics');
@@ -332,7 +332,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-15 20:00:00', 2, 0);
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-22 20:00:00', 0, 1);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeLast5Analytics');
@@ -352,7 +352,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-08 20:00:00', 1, 1);
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-15 20:00:00', 2, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeLast5Analytics');
@@ -378,7 +378,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         $this->played($thirdTeam,      $this->awayTeam, '2026-08-22 20:00:00', 1, 2);
         $this->played($thirdTeam,      $this->awayTeam, '2026-08-29 20:00:00', 0, 3);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $hVenue = $response->viewData('homeRecentHomeAnalytics');
@@ -402,7 +402,7 @@ class MatchPageRecentPerformanceTest extends TestCase
         // Match played but no MatchStatistic record → technical averages all null
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-01 20:00:00', 1, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeLast5Analytics');
@@ -419,7 +419,7 @@ class MatchPageRecentPerformanceTest extends TestCase
     public function test_zero_matches_shows_no_data_message(): void
     {
         // No prior matches → both teams have 0 played
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertSee('Dati precedenti non disponibili');
     }
@@ -441,7 +441,7 @@ class MatchPageRecentPerformanceTest extends TestCase
             'away_score_ft'  => 1,
         ]);
 
-        $response = $this->get(route('matches.show', $finishedMatch));
+        $response = $this->get(route('matches.show', [$finishedMatch, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertDontSee('Prestazione recente');
     }
@@ -452,7 +452,7 @@ class MatchPageRecentPerformanceTest extends TestCase
 
     public function test_no_score_combined_or_probability_in_section(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertDontSee('form score');
         $response->assertDontSee('combined');

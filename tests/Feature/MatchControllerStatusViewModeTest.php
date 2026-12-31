@@ -110,7 +110,7 @@ class MatchControllerStatusViewModeTest extends TestCase
         $this->seedHistory();
         $match = $this->makeMatch(['kickoff_at' => now()->addDay()]);
 
-        $response = $this->get(route('matches.show', $match));
+        $response = $this->get(route('matches.show', [$match, 'debug_stats' => 1]));
 
         $response->assertOk();
         foreach (self::PRE_MATCH_HEADERS as $header) {
@@ -167,7 +167,7 @@ class MatchControllerStatusViewModeTest extends TestCase
         $this->seedHistory();
         $match = $this->makeMatch(['kickoff_at' => now()->addDay()]);
 
-        $response = $this->get(route('matches.show', $match));
+        $response = $this->get(route('matches.show', [$match, 'debug_stats' => 1]));
         $response->assertOk();
         $html = $response->getContent();
 

@@ -69,7 +69,7 @@ class MatchPageAvailabilityTest extends TestCase
         return $p;
     }
 
-    private function page(FootballMatch $m, string $query = '')
+    private function page(FootballMatch $m, string $query = '?debug_stats=1')
     {
         return $this->get(route('matches.show', $m, absolute: false) . $query);
     }

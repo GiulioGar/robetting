@@ -26,6 +26,7 @@ use App\Models\Prediction;
 use App\Services\Matches\ConfirmedZeroCards;
 use App\Services\Matches\HomeFinishedMarketResolver;
 use App\Services\Matches\HomeFinishedTimeline;
+use App\Services\Matches\MatchDetailsBuilder;
 use App\Services\Matches\MatchMarketOddsBuilder;
 use App\Services\Odds\HomeOddsObservatory;
 use App\Services\Odds\HomeValueComparison;
@@ -424,6 +425,8 @@ class MatchController extends Controller
         // UEFA Champions League fixtures); the public "Pronostico Robetting" box
         // otherwise never leaks technical details (P17B invariant, unchanged).
         $showPredictionDiagnostics = $request->boolean('debug_predict');
+        // Opt-in only (?debug_stats=1): the technical E1-E12 blocks of Statistiche Dettagliate. Display only, changes no number.
+        $showTechnicalStats = $request->boolean('debug_stats');
 
         $lineupDsSlug = config('imports.lineups_source_slug', 'api-football');
         $lineupDs     = DataSource::where('slug', $lineupDsSlug)->first();
@@ -446,6 +449,7 @@ class MatchController extends Controller
             'matchEvents'   => $matchEvents,
             'lineups'       => $lineups,
             'showPredictionDiagnostics' => $showPredictionDiagnostics,
+            'showTechnicalStats' => $showTechnicalStats,
             // Raw 1X2 market (Odds V1, certified pre-match snapshots only) — information only, no value logic.
             'marketOdds'    => MatchMarketOddsBuilder::forMatch((int) $match->id),
         ];
@@ -647,16 +651,12 @@ class MatchController extends Controller
         }
         $ids = collect($homeAv['absentees'])->merge($awayAv['absentees'])->pluck('player_id')->merge($doubtful->pluck('player_id'))->unique()->values();
         $players = $ids->isEmpty() ? collect() : Player::whereIn('id', $ids)->get(['id', 'name', 'position', 'photo_url'])->keyBy('id');
-        $apiIds = $ids->isEmpty() ? collect() : \DB::table('player_external_ids as p')
-            ->join('data_sources as d', 'd.id', '=', 'p.data_source_id')
-            ->where('d.slug', 'api-football')->whereIn('p.player_id', $ids)
-            ->pluck('p.external_id', 'p.player_id');
-        $roles = ['Goalkeeper' => 'Portiere', 'Defender' => 'Difensore', 'Midfielder' => 'Centrocampista', 'Attacker' => 'Attaccante'];
-        $card = function (int $playerId, ?string $reason) use ($players, $apiIds, $roles) {
+        $apiIds = $this->apiPlayerIds($ids);
+        $card = function (int $playerId, ?string $reason) use ($players, $apiIds) {
             $p = $players[$playerId] ?? null;
-            $photo = $p?->photo_url ?: (isset($apiIds[$playerId]) ? 'https://media.api-sports.io/football/players/' . (int) $apiIds[$playerId] . '.png' : null);
+            $photo = $this->playerPhoto($p, $apiIds[$playerId] ?? null);
 
-            return ['player_id' => $playerId, 'name' => $p?->name ?? ('Giocatore #' . $playerId), 'role' => $roles[$p?->position ?? ''] ?? null,
+            return ['player_id' => $playerId, 'name' => $p?->name ?? ('Giocatore #' . $playerId), 'role' => self::PLAYER_ROLES[$p?->position ?? ''] ?? null,
                 'photo' => $photo, 'reason' => $reason] + \App\Services\Matches\AbsenceReasonLabel::describe($reason);
         };
 
@@ -681,6 +681,85 @@ class MatchController extends Controller
         }
 
         return $out;
+    }
+
+    /**
+     * "Giocatori più utilizzati" (display only): per side, the players with most minutes in the team's last 5 matches with player
+     * statistics. Players without minutes in that window (e.g. sold) are left out.
+     *
+     * @param  array{home: array, away: array}  $load  PlayerRecentLoadCalculator output per side
+     * @param  array<int, array<string,mixed>>  $people  detailPlayers()
+     * @return array{home: list<array<string,mixed>>, away: list<array<string,mixed>>}
+     */
+    private function keyPlayers(array $load, array $people, int $limit = 6): array
+    {
+        $top = array_map(fn (array $rows) => collect($rows)->filter(fn ($r) => ($r['minutes_last_5_matches'] ?? 0) > 0)
+            ->sortBy([['minutes_last_5_matches', 'desc'], ['starts_last_5_matches', 'desc']])->take($limit), $this->withPlayerIds($load));
+
+        return array_map(fn (Collection $rows) => $rows->map(fn (array $r) => $people[$r['player_id']] + [
+            'minutes' => (int) $r['minutes_last_5_matches'],
+            'starts'  => (int) $r['starts_last_5_matches'],
+        ])->values()->all(), $top);
+    }
+
+    /**
+     * Everybody named in Statistiche Dettagliate, keyed by player id: short name (as in the official line-ups, else the stored one),
+     * role, photo and whether the player misses this match.
+     *
+     * @return array<int, array{player_id: int, name: string, role: ?string, photo: ?string, absent: bool}>
+     */
+    private function detailPlayers(FootballMatch $match, array $eleven, array $load, array $availability, Collection $matchIds): array
+    {
+        $absent = collect($availability)->flatMap(fn ($a) => array_column($a['absentees'], 'player_id'))->map(fn ($id) => (int) $id);
+        $ids = collect($load)->flatMap(fn (array $rows) => array_keys(array_filter($rows, fn ($r) => ($r['minutes_last_5_matches'] ?? 0) > 0)))
+            ->merge(collect($eleven)->flatMap(fn ($e) => collect($e['lines'])->flatten(1)->pluck('player_id')))
+            ->merge($absent)->unique()->values();
+        $players = $ids->isEmpty() ? collect() : Player::whereIn('id', $ids)->get(['id', 'name', 'position', 'photo_url'])->keyBy('id');
+        $apiIds = $this->apiPlayerIds($ids);
+        $short = MatchDetailsBuilder::shortNames([(int) $match->home_team_id, (int) $match->away_team_id], $matchIds, $apiIds->values());
+        $positions = $eleven['home']['positions'] + $eleven['away']['positions'];
+        $byLetter = ['G' => 'Portiere', 'D' => 'Difensore', 'M' => 'Centrocampista', 'F' => 'Attaccante'];
+
+        return $ids->mapWithKeys(function (int $id) use ($players, $apiIds, $short, $positions, $byLetter, $absent) {
+            $p = $players[$id] ?? null;
+
+            return [$id => [
+                'player_id' => $id,
+                'name'      => $short[$apiIds[$id] ?? ''] ?? $p?->name ?? ('Giocatore #' . $id),
+                'role'      => self::PLAYER_ROLES[$p?->position ?? ''] ?? $byLetter[$positions[$id] ?? ''] ?? null,
+                'photo'     => $this->playerPhoto($p, $apiIds[$id] ?? null),
+                'absent'    => $absent->contains($id),
+            ]];
+        })->all();
+    }
+
+    /** The load arrays are keyed by player id: copy the id into each row. */
+    private function withPlayerIds(array $load): array
+    {
+        return array_map(function (array $rows) {
+            foreach ($rows as $id => $row) {
+                $rows[$id] = ['player_id' => (int) $id] + $row;
+            }
+
+            return $rows;
+        }, $load);
+    }
+
+    private const PLAYER_ROLES = ['Goalkeeper' => 'Portiere', 'Defender' => 'Difensore', 'Midfielder' => 'Centrocampista', 'Attacker' => 'Attaccante'];
+
+    /** API-Football player ids keyed by player id. */
+    private function apiPlayerIds(Collection $ids): Collection
+    {
+        return $ids->isEmpty() ? collect() : \DB::table('player_external_ids as p')
+            ->join('data_sources as d', 'd.id', '=', 'p.data_source_id')
+            ->where('d.slug', 'api-football')->whereIn('p.player_id', $ids)
+            ->pluck('p.external_id', 'p.player_id');
+    }
+
+    /** Stored photo, else the API-Football picture by id, else null. */
+    private function playerPhoto(?Player $p, mixed $apiId): ?string
+    {
+        return $p?->photo_url ?: ($apiId !== null ? 'https://media.api-sports.io/football/players/' . (int) $apiId . '.png' : null);
     }
 
     /**
@@ -1096,11 +1175,23 @@ class MatchController extends Controller
             ? collect()
             : Player::whereIn('id', $availabilityPlayerIds)->pluck('name', 'id');
         $sideAbsences = $this->sideAbsences($match, $homeAvailability, $awayAvailability);
+        $usualEleven  = [
+            'home' => MatchDetailsBuilder::usualEleven((int) $match->home_team_id, $homeAll->reverse()->pluck('id')->values()),
+            'away' => MatchDetailsBuilder::usualEleven((int) $match->away_team_id, $awayAll->reverse()->pluck('id')->values()),
+        ];
+        $detailPlayers = $this->detailPlayers($match, $usualEleven, ['home' => $homePlayerLoad, 'away' => $awayPlayerLoad],
+            ['home' => $homeAvailability, 'away' => $awayAvailability], $homeAll->slice(-60)->merge($awayAll->slice(-60))->pluck('id')->unique()->values());
+        $keyPlayers   = $this->keyPlayers(['home' => $homePlayerLoad, 'away' => $awayPlayerLoad], $detailPlayers);
 
         $homeAbsenceImpact = TeamAbsenceImpactCalculator::calculateForMatch($match, $match->home_team_id);
         $awayAbsenceImpact = TeamAbsenceImpactCalculator::calculateForMatch($match, $match->away_team_id);
 
-        $strengthComparison = TeamStrengthComparisonCalculator::calculateForMatch($match);
+        // One replay gives the rating of every team: the two of this match and the whole competition (strength scale).
+        $eloRatings = $match->kickoff_at !== null ? \App\Services\Analytics\TeamEloCalculator::calculateRatingsBefore($match->kickoff_at) : [];
+        $strengthComparison = TeamStrengthComparisonCalculator::calculateForMatch($match, [
+            'home_elo' => MatchDetailsBuilder::ratingOf($eloRatings, (int) $match->home_team_id),
+            'away_elo' => MatchDetailsBuilder::ratingOf($eloRatings, (int) $match->away_team_id),
+        ]);
 
         // Preserve the eloData shape expected by the E6 blade (no view changes needed there).
         $eloData = [
@@ -1144,6 +1235,25 @@ class MatchController extends Controller
             $leagueTeamIds,
             TeamOpponentQualityCalculator::eloContextForTeam($sharedElo, $awayLast10, $awayLast5Away)
         );
+
+        // Statistiche Dettagliate: plain readings of the numbers above (display only).
+        $strengthScale = MatchDetailsBuilder::strength($eloRatings, $leagueTeamIds, (int) $match->home_team_id, (int) $match->away_team_id);
+        $rowsOf = fn (Collection $all, Collection $set, int $teamId): array => $this->matchRows($all->whereIn('id', $set->pluck('id')->all())->values(), $teamId);
+        $matchDetails = [
+            'workload'  => ['home' => MatchDetailsBuilder::workload($homeScheduleLoad), 'away' => MatchDetailsBuilder::workload($awayScheduleLoad)],
+            'eleven'    => $usualEleven,
+            'eleven_rows' => [
+                'home' => array_reverse($this->matchRows($homeAll->whereIn('id', array_keys($usualEleven['home']['changes']))->values(), (int) $match->home_team_id)),
+                'away' => array_reverse($this->matchRows($awayAll->whereIn('id', array_keys($usualEleven['away']['changes']))->values(), (int) $match->away_team_id)),
+            ],
+            'players'   => $detailPlayers,
+            'strength'  => $strengthScale,
+            'opponents' => [
+                'home' => MatchDetailsBuilder::opponents($rowsOf($homeAll, $homeLast5, (int) $match->home_team_id), $sharedElo, $strengthScale),
+                'away' => MatchDetailsBuilder::opponents($rowsOf($awayAll, $awayLast5, (int) $match->away_team_id), $sharedElo, $strengthScale),
+            ],
+            'style'     => MatchDetailsBuilder::style((int) $match->home_team_id, $homeTotalSeason, (int) $match->away_team_id, $awayTotalSeason, $matchStatistics),
+        ];
 
         // E11 — League Context: all finished competition matches before target kickoff.
         $allCompetitionPrevious   = $this->allCompetitionPreviousMatches($match);
@@ -1217,6 +1327,8 @@ class MatchController extends Controller
             'awayScheduleLoad'    => $awayScheduleLoad,
             'homeTopPlayers'      => $homeTopPlayers,
             'awayTopPlayers'      => $awayTopPlayers,
+            'keyPlayers'          => $keyPlayers,
+            'matchDetails'        => $matchDetails,
             'homeAgeProfile'           => $homeAgeProfile,
             'awayAgeProfile'           => $awayAgeProfile,
             'homeStarterContinuity'    => $homeStarterContinuity,

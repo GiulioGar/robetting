@@ -79,7 +79,7 @@ class MatchPageEloTest extends TestCase
 
     public function test_view_receives_elo_data(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('eloData');
@@ -96,7 +96,7 @@ class MatchPageEloTest extends TestCase
 
     public function test_section_heading_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Forza dinamica Elo');
@@ -108,7 +108,7 @@ class MatchPageEloTest extends TestCase
 
     public function test_new_teams_show_initial_elo(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
 
@@ -131,7 +131,7 @@ class MatchPageEloTest extends TestCase
         // Create a previous home win to push home Elo above 1500.
         $this->makePrev(Carbon::parse(self::TARGET)->subDays(7), 1, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $elo          = $response->viewData('eloData');
@@ -151,7 +151,7 @@ class MatchPageEloTest extends TestCase
         // A home win pushes home Elo higher → positive difference.
         $this->makePrev(Carbon::parse(self::TARGET)->subDays(7), 1, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $elo = $response->viewData('eloData');
@@ -179,7 +179,7 @@ class MatchPageEloTest extends TestCase
             'away_score_ft' => 0,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertViewMissing('eloData');
     }
@@ -201,7 +201,7 @@ class MatchPageEloTest extends TestCase
             'away_score_ft'  => 0,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $elo = $response->viewData('eloData');
@@ -217,7 +217,7 @@ class MatchPageEloTest extends TestCase
     {
         $this->makePrev(Carbon::parse(self::TARGET)->subDays(7), 1, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $elo = $response->viewData('eloData');
@@ -232,7 +232,7 @@ class MatchPageEloTest extends TestCase
 
     public function test_label_molto_equilibrata_when_diff_below_25(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $elo = $response->viewData('eloData');
@@ -251,7 +251,7 @@ class MatchPageEloTest extends TestCase
         $this->makePrev(Carbon::parse(self::TARGET)->subDays(14), 1, 0);
         $this->makePrev(Carbon::parse(self::TARGET)->subDays(7),  1, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $elo = $response->viewData('eloData');
@@ -276,7 +276,7 @@ class MatchPageEloTest extends TestCase
             'away_score_ft' => 1,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertDontSee('Forza dinamica Elo');
     }
@@ -301,7 +301,7 @@ class MatchPageEloTest extends TestCase
             'away_score_ft'  => 0,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $elo = $response->viewData('eloData');

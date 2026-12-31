@@ -12,7 +12,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 /**
- * robetting:serve keeps the player statistics of recent core-league matches up to date (they had silently stopped in September 2026
+ * robetting:serve keeps the player statistics of recent matches (core leagues and cups) up to date (they had silently stopped in September 2026
  * because only a manual command fetched them): at startup and then at most hourly, bounded in age and number, fail-safe.
  */
 class ServeLocalPlayerStatsTest extends TestCase
@@ -32,7 +32,7 @@ class ServeLocalPlayerStatsTest extends TestCase
     public function test_runs_bounded_and_at_most_once_an_hour(): void
     {
         $this->mock(ApiFootballMatchPlayerStatisticsSyncService::class, function ($m) {
-            $m->shouldReceive('syncPending')->twice()->with(60, 30, 60, [MatchDataScope::CORE])
+            $m->shouldReceive('syncPending')->twice()->with(60, 30, 60, [MatchDataScope::CORE, MatchDataScope::TEAM_HISTORY])
                 ->andReturn(['status' => 'ok', 'candidates' => 3, 'synced' => 3, 'failed' => 0, 'api_calls' => 3]);
         });
         $cmd = $this->command();

@@ -12,21 +12,11 @@
     $pctTxt = fn (?float $p) => $p === null ? '–' : number_format($p, 0) . '%';
     $dayIt = fn ($d, string $f = 'D j M Y') => $d ? ucfirst($d->copy()->setTimezone('Europe/Rome')->locale('it')->translatedFormat($f)) : '';
     // V/N/P pill with the floating match card (same card as the hero pills; data-ftip="cs" keeps it apart from the hero count).
-    $tipPill = function (array $u) use ($logo, $vnp, $verdicts, $dayIt) {
+    $tipPill = function (array $u) use ($matchTip, $vnp, $verdicts, $dayIt) {
         $r = $vnp[$u['result']] ?? 'N';
-        $mineHome = $u['venue'] === 'C';
-        $team = fn (string $name, ?string $ext, bool $mine) => '<span class="rb-ftip__team' . ($mine ? ' is-mine' : '') . '">' . $logo('teams', $ext, $name, 'rb-ftip__logo') . '<span>' . e($name) . '</span></span>';
         $label = $verdicts[$r] . ': ' . $u['home'] . ' ' . $u['home_score'] . '-' . $u['away_score'] . ' ' . $u['away'] . ', ' . $dayIt($u['date'], 'd/m/Y');
-        $comp = ($u['competition'] ?? '') . ($u['phase_label'] ? ' · ' . $u['phase_label'] : '');
 
-        return new \Illuminate\Support\HtmlString('<span class="rb-pill rb-pill--' . $r . ' rb-pill--tip" tabindex="0" role="button" aria-label="' . e($label) . '" data-ftip="cs">' . $r
-            . '<span class="rb-ftip__src" hidden>'
-            . '<span class="rb-ftip__top rb-ftip__top--' . $r . '"><b>' . $verdicts[$r] . '</b><span>' . e($dayIt($u['date'])) . '</span></span>'
-            . '<span class="rb-ftip__mid">' . $team($u['home'], $u['home_ext'] ?? null, $mineHome)
-            . '<span class="rb-ftip__score">' . $u['home_score'] . '<i>–</i>' . $u['away_score'] . '</span>'
-            . $team($u['away'], $u['away_ext'] ?? null, ! $mineHome) . '</span>'
-            . '<span class="rb-ftip__foot">' . e($comp) . ' · ' . ($mineHome ? 'In casa' : 'In trasferta') . '</span>'
-            . '</span></span>');
+        return new \Illuminate\Support\HtmlString('<span class="rb-pill rb-pill--' . $r . ' rb-pill--tip" tabindex="0" role="button" aria-label="' . e($label) . '" data-ftip="cs">' . $r . $matchTip($u) . '</span>');
     };
     // Wins / draws / losses as one bar (shares of the matches played).
     $wdl = function (array $s) {

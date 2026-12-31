@@ -82,7 +82,7 @@ class MatchPageAgeProfileTest extends TestCase
 
     public function test_view_receives_home_and_away_age_profiles(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('homeAgeProfile');
@@ -95,7 +95,7 @@ class MatchPageAgeProfileTest extends TestCase
 
     public function test_section_heading_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Profilo età recente');
@@ -107,7 +107,7 @@ class MatchPageAgeProfileTest extends TestCase
 
     public function test_no_stats_shows_no_data_message(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Dati anagrafici non disponibili');
@@ -123,7 +123,7 @@ class MatchPageAgeProfileTest extends TestCase
         $prev   = $this->makePrev(Carbon::parse(self::TARGET)->subDays(5));
         $this->addStat($prev, $player, $this->homeTeam, 90, isSub: false);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $profile = $response->viewData('homeAgeProfile');
@@ -147,7 +147,7 @@ class MatchPageAgeProfileTest extends TestCase
         $this->addStat($prev, $withBirth, $this->homeTeam, 90);
         $this->addStat($prev, $noBirth,   $this->homeTeam, 80);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         // 1 out of 2 players have birth_date → "1/2" and "50%"
@@ -166,7 +166,7 @@ class MatchPageAgeProfileTest extends TestCase
         $prev   = $this->makePrev(Carbon::parse(self::TARGET)->subDays(5));
         $this->addStat($prev, $player, $this->homeTeam, null);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         // weighted_average_age_last_5 is null → rendered as "—"
@@ -184,7 +184,7 @@ class MatchPageAgeProfileTest extends TestCase
         $prev   = $this->makePrev(Carbon::parse(self::TARGET)->subDays(5));
         $this->addStat($prev, $player, $this->homeTeam, 90);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $profile = $response->viewData('homeAgeProfile');
@@ -213,7 +213,7 @@ class MatchPageAgeProfileTest extends TestCase
         ]);
         $this->addStat($future, $player, $this->homeTeam, 90);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $profile = $response->viewData('homeAgeProfile');
@@ -237,7 +237,7 @@ class MatchPageAgeProfileTest extends TestCase
             'away_score_ft' => 1,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertDontSee('Profilo età recente');
@@ -256,7 +256,7 @@ class MatchPageAgeProfileTest extends TestCase
         $this->addStat($prev, $homePlayer, $this->homeTeam, 90);
         $this->addStat($prev, $awayPlayer, $this->awayTeam, 90);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $homeProfile = $response->viewData('homeAgeProfile');
@@ -282,7 +282,7 @@ class MatchPageAgeProfileTest extends TestCase
         $prev   = $this->makePrev(Carbon::parse(self::TARGET)->subDays(5));
         $this->addStat($prev, $player, $this->homeTeam, 90, isSub: false); // starter
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $response->assertSee('Età media utilizzati');

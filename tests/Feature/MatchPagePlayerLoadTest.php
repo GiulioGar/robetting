@@ -82,7 +82,7 @@ class MatchPagePlayerLoadTest extends TestCase
 
     public function test_view_receives_home_and_away_top_players(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('homeTopPlayers');
@@ -95,7 +95,7 @@ class MatchPagePlayerLoadTest extends TestCase
 
     public function test_no_player_stats_shows_fallback_message(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Dati giocatori non disponibili');
@@ -109,7 +109,7 @@ class MatchPagePlayerLoadTest extends TestCase
 
     public function test_section_heading_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Utilizzo recente giocatori');
@@ -125,7 +125,7 @@ class MatchPagePlayerLoadTest extends TestCase
         $prev   = $this->makePrev(Carbon::parse(self::TARGET)->subDays(5));
         $this->addStat($prev, $player, $this->homeTeam, 85);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Lobotka');
@@ -141,7 +141,7 @@ class MatchPagePlayerLoadTest extends TestCase
         $prev   = $this->makePrev(Carbon::parse(self::TARGET)->subDays(3));
         $this->addStat($prev, $player, $this->homeTeam, 90);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         // 90 minutes rendered with apostrophe as "90'"
@@ -158,7 +158,7 @@ class MatchPagePlayerLoadTest extends TestCase
         $prev   = $this->makePrev(Carbon::parse(self::TARGET)->subDays(4));
         $this->addStat($prev, $player, $this->homeTeam, null);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('—');
@@ -186,7 +186,7 @@ class MatchPagePlayerLoadTest extends TestCase
         $this->addStat($prev3, $p2, $this->homeTeam, 90);
         $this->addStat($prev3, $p3, $this->homeTeam, 45);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $players = $response->viewData('homeTopPlayers');
@@ -209,7 +209,7 @@ class MatchPagePlayerLoadTest extends TestCase
             $this->addStat($prev, $player, $this->homeTeam, $i * 10); // varying minutes
         }
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $this->assertCount(8, $response->viewData('homeTopPlayers'));
@@ -233,7 +233,7 @@ class MatchPagePlayerLoadTest extends TestCase
         $this->addStat($prev2, $player, $this->homeTeam, 90, isSub: false);
         $this->addStat($prev3, $player, $this->homeTeam, 60, isSub: true);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $players = $response->viewData('homeTopPlayers');
@@ -265,7 +265,7 @@ class MatchPagePlayerLoadTest extends TestCase
         ]);
         $this->addStat($future, $player, $this->homeTeam, 90);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $players = $response->viewData('homeTopPlayers');
@@ -287,7 +287,7 @@ class MatchPagePlayerLoadTest extends TestCase
         $prev = $this->makePrev(Carbon::parse(self::TARGET)->subDays(7));
         $this->addStat($prev, $player, $this->homeTeam, 75);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $players = $response->viewData('homeTopPlayers');
@@ -311,7 +311,7 @@ class MatchPagePlayerLoadTest extends TestCase
         $this->addStat($prev, $homePlayer, $this->homeTeam, 90);
         $this->addStat($prev, $awayPlayer, $this->awayTeam, 85);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $homeNames = collect($response->viewData('homeTopPlayers'))->pluck('name');
@@ -337,7 +337,7 @@ class MatchPagePlayerLoadTest extends TestCase
         $this->addStat($prev, $withMins, $this->homeTeam, 60);
         $this->addStat($prev, $nullMins, $this->homeTeam, null);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $players = $response->viewData('homeTopPlayers');

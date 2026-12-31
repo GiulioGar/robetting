@@ -114,7 +114,7 @@ class MatchPageStrengthComparisonTest extends TestCase
 
     public function test_card_heading_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertSee('Confronto forza squadre');
     }
@@ -128,7 +128,7 @@ class MatchPageStrengthComparisonTest extends TestCase
         $this->makeSnapshot($this->homeTeam, 800_000_000, '2026-09-11');
         $this->makeSnapshot($this->awayTeam, 400_000_000, '2026-09-11');
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         // strengthComparison passed to view
@@ -146,7 +146,7 @@ class MatchPageStrengthComparisonTest extends TestCase
 
     public function test_elo_visible_for_both_teams(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $comparison = $response->viewData('strengthComparison');
@@ -168,7 +168,7 @@ class MatchPageStrengthComparisonTest extends TestCase
         $this->makeSnapshot($this->awayTeam, 400_000_000, '2026-09-11');
         $this->makeFinished($this->homeTeam, $this->awayTeam, '2026-09-01 20:45:00', 2, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertSee('Differenza Structural');
         $response->assertSee('Differenza Elo');
@@ -187,7 +187,7 @@ class MatchPageStrengthComparisonTest extends TestCase
         // Elo: home wins historical match → elo_favorite = HOME
         $this->makeFinished($this->homeTeam, $this->awayTeam, '2026-09-01 20:45:00', 3, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $comparison = $response->viewData('strengthComparison');
@@ -208,7 +208,7 @@ class MatchPageStrengthComparisonTest extends TestCase
         // Elo: away team wins as home in a historical match → away_elo > home_elo → elo_favorite = AWAY
         $this->makeFinished($this->awayTeam, $this->homeTeam, '2026-09-01 20:45:00', 3, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $comparison = $response->viewData('strengthComparison');
@@ -223,7 +223,7 @@ class MatchPageStrengthComparisonTest extends TestCase
     public function test_non_valutabile_when_structural_missing(): void
     {
         // No snapshots → structural UNKNOWN → signals_agree null
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $comparison = $response->viewData('strengthComparison');
@@ -240,7 +240,7 @@ class MatchPageStrengthComparisonTest extends TestCase
         // Historical match raises Elo — no snapshots so structural is null.
         $this->makeFinished($this->homeTeam, $this->awayTeam, '2026-09-01 20:45:00', 2, 0);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $comparison = $response->viewData('strengthComparison');
@@ -257,7 +257,7 @@ class MatchPageStrengthComparisonTest extends TestCase
 
     public function test_no_probability_shown(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertDontSee('probabilit');   // covers "probabilità", "probability"
         $response->assertDontSee('Probabilit');
@@ -269,7 +269,7 @@ class MatchPageStrengthComparisonTest extends TestCase
 
     public function test_no_combined_strength_shown(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
         $response->assertDontSee('combined');
         $response->assertDontSee('Combined');

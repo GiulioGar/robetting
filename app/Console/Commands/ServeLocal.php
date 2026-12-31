@@ -529,7 +529,7 @@ class ServeLocal extends Command
     }
 
     /**
-     * Player statistics (/fixtures/players) of the recent core-league matches: minutes and starts behind the squad blocks of the match
+     * Player statistics (/fixtures/players) of the recent matches of the core leagues and of the cups of their teams: minutes and starts behind the squad blocks of the match
      * page, the absence weights and two Candidate47 continuity features. Fail-safe: never stops the startup or the loop.
      *
      * @return bool true when the sync was invoked
@@ -547,7 +547,7 @@ class ServeLocal extends Command
                 self::PLAYER_STATS_GRACE_MINUTES,
                 self::PLAYER_STATS_MAX_AGE_DAYS,
                 self::PLAYER_STATS_MAX_PER_RUN,
-                [MatchDataScope::CORE],
+                [MatchDataScope::CORE, MatchDataScope::TEAM_HISTORY],
             );
             if ($r['candidates'] > 0) {
                 $this->line("[player-stats] candidates={$r['candidates']}  synced={$r['synced']}  failed={$r['failed']}  api_calls={$r['api_calls']}");

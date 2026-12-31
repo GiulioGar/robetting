@@ -59,7 +59,7 @@
         if (cur !== el) {
             if (cur) { cur.classList.remove('is-tip'); }
             card.innerHTML = src.innerHTML;
-            card.className = 'rb-ftip rb-ftip--' + (el.className.match(/rb-pill--([VNP])\b/) || [0, 'N'])[1];
+            card.className = 'rb-ftip rb-ftip--' + (el.getAttribute('data-r') || (el.className.match(/rb-pill--([VNP])\b/) || [0, 'N'])[1]);
             cur = el; el.classList.add('is-tip');
         }
         place(el);

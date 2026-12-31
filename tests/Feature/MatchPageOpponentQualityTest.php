@@ -105,7 +105,7 @@ class MatchPageOpponentQualityTest extends TestCase
 
     public function test_page_loads_successfully(): void
     {
-        $this->get("/matches/{$this->match->id}")->assertStatus(200);
+        $this->get("/matches/{$this->match->id}?debug_stats=1")->assertStatus(200);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -114,7 +114,7 @@ class MatchPageOpponentQualityTest extends TestCase
 
     public function test_home_opponent_quality_present_in_view(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertViewHas('homeOpponentQuality');
 
         $oq = $response->viewData('homeOpponentQuality');
@@ -129,7 +129,7 @@ class MatchPageOpponentQualityTest extends TestCase
 
     public function test_away_opponent_quality_present_in_view(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertViewHas('awayOpponentQuality');
 
         $oq = $response->viewData('awayOpponentQuality');
@@ -144,7 +144,7 @@ class MatchPageOpponentQualityTest extends TestCase
 
     public function test_window_sub_keys_present(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $oq       = $response->viewData('homeOpponentQuality');
 
         $expectedKeys = [
@@ -171,7 +171,7 @@ class MatchPageOpponentQualityTest extends TestCase
 
     public function test_zero_prior_history_does_not_crash(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertStatus(200);
 
         $oq = $response->viewData('homeOpponentQuality');
@@ -192,7 +192,7 @@ class MatchPageOpponentQualityTest extends TestCase
             $this->createPriorMatch($this->homeTeam->id, $opponent->id, $i * 7);
         }
 
-        $oq = $this->get("/matches/{$this->match->id}")->viewData('homeOpponentQuality');
+        $oq = $this->get("/matches/{$this->match->id}?debug_stats=1")->viewData('homeOpponentQuality');
 
         $this->assertSame(5, $oq['last5']['matches_considered']);
         $this->assertSame(7, $oq['last10']['matches_considered']); // only 7 exist
@@ -222,7 +222,7 @@ class MatchPageOpponentQualityTest extends TestCase
 
         $this->createPriorMatch($this->homeTeam->id, $opponent->id, 7);
 
-        $oq = $this->get("/matches/{$this->match->id}")->viewData('homeOpponentQuality');
+        $oq = $this->get("/matches/{$this->match->id}?debug_stats=1")->viewData('homeOpponentQuality');
 
         $this->assertNotNull($oq['last5']['average_opponent_structural']);
         $this->assertSame(1, $oq['last5']['structural_matches_available']);
@@ -238,7 +238,7 @@ class MatchPageOpponentQualityTest extends TestCase
         $opponent = Team::create(['name' => 'Juventus', 'type' => 'club', 'is_active' => true]);
         $this->createPriorMatch($this->homeTeam->id, $opponent->id, 7);
 
-        $oq = $this->get("/matches/{$this->match->id}")->viewData('homeOpponentQuality');
+        $oq = $this->get("/matches/{$this->match->id}?debug_stats=1")->viewData('homeOpponentQuality');
 
         $this->assertNull($oq['last5']['average_opponent_structural']);
         $this->assertSame(0, $oq['last5']['structural_matches_available']);
@@ -250,7 +250,7 @@ class MatchPageOpponentQualityTest extends TestCase
 
     public function test_section_heading_rendered(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('Qualit');                       // 'à' encoding-safe prefix
         $response->assertSee('avversari recenti');
         $response->assertSee('opponent-quality-section', false); // id attribute, no escaping
@@ -262,7 +262,7 @@ class MatchPageOpponentQualityTest extends TestCase
 
     public function test_tab_labels_rendered(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('oq-5-tab', false);
         $response->assertSee('oq-10-tab', false);
         $response->assertSee('oq-venue-tab', false);
@@ -280,7 +280,7 @@ class MatchPageOpponentQualityTest extends TestCase
         $opponent = Team::create(['name' => 'Juventus', 'type' => 'club', 'is_active' => true]);
         $this->createPriorMatch($this->homeTeam->id, $opponent->id, 14);
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('Elo medio avversari');
         $response->assertSee('Elo mediano avversari');
         $response->assertSee('Structural media avversari');
@@ -297,7 +297,7 @@ class MatchPageOpponentQualityTest extends TestCase
 
     public function test_zero_matches_shows_no_data_message(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('Dati precedenti non disponibili.');
     }
 
@@ -312,7 +312,7 @@ class MatchPageOpponentQualityTest extends TestCase
         $this->createPriorMatch($this->homeTeam->id, $opponent->id, 7);
 
         // No DataSource 'transfermarkt' → $transfermarktDsId = null → structural = null
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('N/D');
     }
 
@@ -334,7 +334,7 @@ class MatchPageOpponentQualityTest extends TestCase
         $this->createPriorMatch($opponent->id, $this->awayTeam->id, 10);
         $this->createPriorMatch($opponent->id, $this->awayTeam->id, 17);
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('in casa');
         $response->assertSee('in trasferta');
         $response->assertSee('3 in casa');
@@ -368,7 +368,7 @@ class MatchPageOpponentQualityTest extends TestCase
         $this->createPriorMatch($this->homeTeam->id, $opp1->id, 14);
         $this->createPriorMatch($this->homeTeam->id, $opp2->id, 7);
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('1 / 2');  // structural_matches_available / matches_considered
     }
 
@@ -378,7 +378,7 @@ class MatchPageOpponentQualityTest extends TestCase
 
     public function test_no_combined_or_predictive_content(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
 
         $response->assertDontSee('combined opponent');
         $response->assertDontSee('opponent score');

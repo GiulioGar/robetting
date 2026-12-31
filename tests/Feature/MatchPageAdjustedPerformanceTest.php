@@ -125,7 +125,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
 
     public function test_page_loads_successfully(): void
     {
-        $this->get("/matches/{$this->match->id}")->assertStatus(200);
+        $this->get("/matches/{$this->match->id}?debug_stats=1")->assertStatus(200);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -134,7 +134,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
 
     public function test_home_adjusted_performance_present_in_view(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertViewHas('homeAdjustedPerformance');
 
         $ap = $response->viewData('homeAdjustedPerformance');
@@ -159,7 +159,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
 
     public function test_away_adjusted_performance_present_in_view(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertViewHas('awayAdjustedPerformance');
 
         $ap = $response->viewData('awayAdjustedPerformance');
@@ -174,7 +174,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
 
     public function test_section_heading_rendered(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('adjusted-performance-section', false);
         $response->assertSee('Performance corretta per qualit');
     }
@@ -185,7 +185,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
 
     public function test_tab_ids_rendered(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('ap-5-tab',    false);
         $response->assertSee('ap-10-tab',   false);
         $response->assertSee('ap-venue-tab', false);
@@ -201,7 +201,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
         $opponent = Team::create(['name' => 'Juventus', 'type' => 'club', 'is_active' => true]);
         $this->createPriorMatch($this->homeTeam->id, $opponent->id, 7);
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('· grezzo');
         $response->assertSee('· corretto');
         $response->assertSee('· correzione media');
@@ -217,7 +217,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
         $opponent = Team::create(['name' => 'Juventus', 'type' => 'club', 'is_active' => true]);
         $this->createPriorMatch($this->homeTeam->id, $opponent->id, 7);
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('Differenziale gol');
         $response->assertSee('Differenziale tiri');
         $response->assertSee('Differenziale tiri in porta');
@@ -230,7 +230,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
 
     public function test_zero_matches_shows_no_data_message(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('Dati precedenti non disponibili.');
     }
 
@@ -245,7 +245,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
         // Prior match exists but NO stat row → shot/sot will be null
         $this->createPriorMatch($this->homeTeam->id, $opponent->id, 7, 2, 1);
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertStatus(200);
         $response->assertSee('N/D');
     }
@@ -259,7 +259,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
         $opponent = Team::create(['name' => 'Juventus', 'type' => 'club', 'is_active' => true]);
         $this->createPriorMatch($this->homeTeam->id, $opponent->id, 7, 2, 0);
 
-        $ap = $this->get("/matches/{$this->match->id}")->viewData('homeAdjustedPerformance');
+        $ap = $this->get("/matches/{$this->match->id}?debug_stats=1")->viewData('homeAdjustedPerformance');
 
         // goal_diff is always computable from FT score
         $this->assertNotNull($ap['last5']['goal_diff_raw_avg']);
@@ -286,7 +286,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
         $this->createStat($m1->id, 6, 4, 3, 2, $ds);
         // m2 has no stat row
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('1 / 2');
     }
 
@@ -306,7 +306,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
             $this->createPriorMatch($opponent->id, $this->awayTeam->id, $i * 7 + 1);
         }
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('in casa');
         $response->assertSee('in trasferta');
     }
@@ -345,7 +345,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
         // Home team plays the strong opponent in a prior match (homeTeam as home).
         $this->createPriorMatch($this->homeTeam->id, $strongOpponent->id, 14, 1, 2);
 
-        $ap = $this->get("/matches/{$this->match->id}")->viewData('homeAdjustedPerformance');
+        $ap = $this->get("/matches/{$this->match->id}?debug_stats=1")->viewData('homeAdjustedPerformance');
 
         // opponent_elo_delta > 0 → goal_diff_adjusted_avg > goal_diff_raw_avg
         $raw = $ap['last5']['goal_diff_raw_avg'];
@@ -386,7 +386,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
         // Home team beats the weak opponent easily.
         $this->createPriorMatch($this->homeTeam->id, $weakOpponent->id, 14, 3, 0);
 
-        $ap = $this->get("/matches/{$this->match->id}")->viewData('homeAdjustedPerformance');
+        $ap = $this->get("/matches/{$this->match->id}?debug_stats=1")->viewData('homeAdjustedPerformance');
 
         // opponent_elo_delta < 0 → goal_diff_adjusted_avg < goal_diff_raw_avg
         $raw = $ap['last5']['goal_diff_raw_avg'];
@@ -412,7 +412,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
         // No prior Elo history for freshOpponent → Elo = 1500 = league mean.
         $this->createPriorMatch($this->homeTeam->id, $freshOpponent->id, 7, 2, 1);
 
-        $ap = $this->get("/matches/{$this->match->id}")->viewData('homeAdjustedPerformance');
+        $ap = $this->get("/matches/{$this->match->id}?debug_stats=1")->viewData('homeAdjustedPerformance');
 
         $raw = $ap['last5']['goal_diff_raw_avg'];
         $adj = $ap['last5']['goal_diff_adjusted_avg'];
@@ -429,7 +429,7 @@ class MatchPageAdjustedPerformanceTest extends TestCase
 
     public function test_no_forbidden_content_rendered(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
 
         $response->assertDontSee('score sintetico');
         $response->assertDontSee('opponent score');

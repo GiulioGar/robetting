@@ -123,7 +123,7 @@ class MatchPageLeagueContextTest extends TestCase
 
     public function test_page_loads_successfully(): void
     {
-        $this->get("/matches/{$this->match->id}")->assertStatus(200);
+        $this->get("/matches/{$this->match->id}?debug_stats=1")->assertStatus(200);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -132,7 +132,7 @@ class MatchPageLeagueContextTest extends TestCase
 
     public function test_league_context_present_in_view_with_expected_keys(): void
     {
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertViewHas('leagueContext');
 
         $lc = $response->viewData('leagueContext');
@@ -155,7 +155,7 @@ class MatchPageLeagueContextTest extends TestCase
 
     public function test_section_heading_rendered(): void
     {
-        $this->get("/matches/{$this->match->id}")
+        $this->get("/matches/{$this->match->id}?debug_stats=1")
             ->assertSee('Contesto campionato');
     }
 
@@ -165,7 +165,7 @@ class MatchPageLeagueContextTest extends TestCase
 
     public function test_section_id_present(): void
     {
-        $this->get("/matches/{$this->match->id}")
+        $this->get("/matches/{$this->match->id}?debug_stats=1")
             ->assertSee('league-context-section', false);
     }
 
@@ -176,7 +176,7 @@ class MatchPageLeagueContextTest extends TestCase
     public function test_zero_prior_matches_shows_unavailable_message(): void
     {
         // No competition matches before target kickoff
-        $this->get("/matches/{$this->match->id}")
+        $this->get("/matches/{$this->match->id}?debug_stats=1")
             ->assertSee('Dati campionato precedenti non disponibili.');
     }
 
@@ -190,7 +190,7 @@ class MatchPageLeagueContextTest extends TestCase
         $this->createLeagueMatch($this->homeTeam, $teamC, 14, 2, 1);
         $this->createLeagueMatch($teamC, $this->awayTeam, 7, 1, 0);
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $response->assertSee('Partite considerate');
         $response->assertSee('2');  // 2 prior league matches
     }
@@ -204,7 +204,7 @@ class MatchPageLeagueContextTest extends TestCase
         $teamC = Team::create(['name' => 'Juve', 'type' => 'club', 'is_active' => true]);
         $this->createLeagueMatch($this->homeTeam, $teamC, 14, 2, 1);
 
-        $this->get("/matches/{$this->match->id}")
+        $this->get("/matches/{$this->match->id}?debug_stats=1")
             ->assertSee('Media gol / partita')
             ->assertSee('Media gol casa')
             ->assertSee('Media gol trasferta');
@@ -219,7 +219,7 @@ class MatchPageLeagueContextTest extends TestCase
         $teamC = Team::create(['name' => 'Juve', 'type' => 'club', 'is_active' => true]);
         $this->createLeagueMatch($this->homeTeam, $teamC, 14, 1, 0);
 
-        $this->get("/matches/{$this->match->id}")
+        $this->get("/matches/{$this->match->id}?debug_stats=1")
             ->assertSee('Vittorie casa')
             ->assertSee('Pareggi')
             ->assertSee('Vittorie trasferta')
@@ -235,7 +235,7 @@ class MatchPageLeagueContextTest extends TestCase
         $teamC = Team::create(['name' => 'Juve', 'type' => 'club', 'is_active' => true]);
         $this->createLeagueMatch($this->homeTeam, $teamC, 14, 2, 0);
 
-        $this->get("/matches/{$this->match->id}")
+        $this->get("/matches/{$this->match->id}?debug_stats=1")
             ->assertSee('Differenziale casa/trasferta');
     }
 
@@ -249,7 +249,7 @@ class MatchPageLeagueContextTest extends TestCase
         $this->createLeagueMatch($this->homeTeam, $teamC, 14, 2, 1);
         // No MatchStatistic rows created
 
-        $this->get("/matches/{$this->match->id}")
+        $this->get("/matches/{$this->match->id}?debug_stats=1")
             ->assertDontSee('Media tiri casa');
     }
 
@@ -263,7 +263,7 @@ class MatchPageLeagueContextTest extends TestCase
         $m     = $this->createLeagueMatch($this->homeTeam, $teamC, 14, 2, 1);
         $this->addStat($m, 12, 8);
 
-        $this->get("/matches/{$this->match->id}")
+        $this->get("/matches/{$this->match->id}?debug_stats=1")
             ->assertSee('Media tiri casa')
             ->assertSee('Media tiri trasferta');
     }
@@ -283,7 +283,7 @@ class MatchPageLeagueContextTest extends TestCase
         $this->createLeagueMatch($teamC, $this->homeTeam, 7, 0, 1);
         $this->createLeagueMatch($this->awayTeam, $teamD, 3, 1, 1);
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $lc = $response->viewData('leagueContext');
 
         $this->assertSame(4, $lc['matches_considered']);
@@ -300,7 +300,7 @@ class MatchPageLeagueContextTest extends TestCase
         $teamC = Team::create(['name' => 'Juve', 'type' => 'club', 'is_active' => true]);
         $this->createLeagueMatch($teamC, $this->homeTeam, 7, 1, 1);
 
-        $response = $this->get("/matches/{$this->match->id}");
+        $response = $this->get("/matches/{$this->match->id}?debug_stats=1");
         $lc = $response->viewData('leagueContext');
 
         // Only the prior league match is counted; the target match itself is NOT included
@@ -316,7 +316,7 @@ class MatchPageLeagueContextTest extends TestCase
         $teamC = Team::create(['name' => 'Juve', 'type' => 'club', 'is_active' => true]);
         $this->createLeagueMatch($teamC, $this->homeTeam, 7, 2, 0);
 
-        $html = $this->get("/matches/{$this->match->id}")->getContent();
+        $html = $this->get("/matches/{$this->match->id}?debug_stats=1")->getContent();
 
         // Extract only the league-context section to avoid false positives from other sections
         $start = strpos($html, 'league-context-section');

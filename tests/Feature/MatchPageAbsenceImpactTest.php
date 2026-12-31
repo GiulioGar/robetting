@@ -84,7 +84,7 @@ class MatchPageAbsenceImpactTest extends TestCase
 
     public function test_view_receives_home_and_away_absence_impact(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('homeAbsenceImpact');
@@ -97,7 +97,7 @@ class MatchPageAbsenceImpactTest extends TestCase
 
     public function test_section_heading_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Impatto indisponibili');
@@ -109,7 +109,7 @@ class MatchPageAbsenceImpactTest extends TestCase
 
     public function test_no_absences_shows_case_a_fallback(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Nessuna indisponibilità registrata');
@@ -127,7 +127,7 @@ class MatchPageAbsenceImpactTest extends TestCase
         $player = $this->makePlayer();
         $this->makeAbsence($this->match, $this->homeTeam, $player);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('non calcolabile');
@@ -147,7 +147,7 @@ class MatchPageAbsenceImpactTest extends TestCase
     {
         [$player, $prev] = $this->makeAbsenceWithHistory($this->homeTeam);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeAbsenceImpact');
@@ -167,7 +167,7 @@ class MatchPageAbsenceImpactTest extends TestCase
         $prev = $this->makePrev(Carbon::parse(self::TARGET)->subDays(7));
         $this->addStat($prev, $this->homeTeam, $player, 90);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeAbsenceImpact');
@@ -190,7 +190,7 @@ class MatchPageAbsenceImpactTest extends TestCase
         $this->addStat($prev, $this->homeTeam, $absent, 90);
         $this->addStat($prev, $this->homeTeam, $other, 90);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeAbsenceImpact');
@@ -212,7 +212,7 @@ class MatchPageAbsenceImpactTest extends TestCase
         $prev = $this->makePrev(Carbon::parse(self::TARGET)->subDays(7));
         $this->addStat($prev, $this->homeTeam, $player, 90, false); // starter
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeAbsenceImpact');
@@ -237,7 +237,7 @@ class MatchPageAbsenceImpactTest extends TestCase
             $this->addStat($prev, $this->homeTeam, $player, 90, false);
         }
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeAbsenceImpact');
@@ -259,7 +259,7 @@ class MatchPageAbsenceImpactTest extends TestCase
         $prev = $this->makePrev(Carbon::parse(self::TARGET)->subDays(7));
         $this->addStat($prev, $this->homeTeam, $p1, 90); // only p1 has stats
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeAbsenceImpact');
@@ -286,7 +286,7 @@ class MatchPageAbsenceImpactTest extends TestCase
         $prev = $this->makePrev(Carbon::parse(self::TARGET)->subDays(7));
         $this->addStat($prev, $this->homeTeam, $player, null); // null minutes
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeAbsenceImpact');
@@ -317,7 +317,7 @@ class MatchPageAbsenceImpactTest extends TestCase
         ]);
         $this->addStat($future, $this->homeTeam, $player, 90);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         // Calculator falls back to noStatsResult → Case B
@@ -341,7 +341,7 @@ class MatchPageAbsenceImpactTest extends TestCase
             'away_score_ft' => 1,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertDontSee('Impatto indisponibili');
@@ -363,7 +363,7 @@ class MatchPageAbsenceImpactTest extends TestCase
         $this->addStat($prev, $this->homeTeam, $homeAbsent, 90);
         $this->addStat($prev, $this->awayTeam, $awayAbsent, 60);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeAbsenceImpact');

@@ -106,7 +106,7 @@ class MatchPageRecentVenueAnalyticsTest extends TestCase
 
     public function test_home_recent_home_analytics_in_view(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('homeRecentHomeAnalytics');
@@ -118,7 +118,7 @@ class MatchPageRecentVenueAnalyticsTest extends TestCase
 
     public function test_away_recent_away_analytics_in_view(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('awayRecentAwayAnalytics');
@@ -155,7 +155,7 @@ class MatchPageRecentVenueAnalyticsTest extends TestCase
         $this->played($this->awayTeam, $this->homeTeam, '2026-09-10 20:00:00');
         $this->played($thirdTeam,      $this->homeTeam, '2026-09-17 20:00:00');
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeRecentHomeAnalytics');
@@ -190,7 +190,7 @@ class MatchPageRecentVenueAnalyticsTest extends TestCase
         $this->played($this->awayTeam, $this->homeTeam,'2026-09-10 20:00:00');
         $this->played($this->awayTeam, $thirdTeam,     '2026-09-17 20:00:00');
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('awayRecentAwayAnalytics');
@@ -208,7 +208,7 @@ class MatchPageRecentVenueAnalyticsTest extends TestCase
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-01 20:00:00');
         $this->played($this->homeTeam, $this->awayTeam, '2026-08-08 20:00:00');
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeRecentHomeAnalytics');
@@ -224,7 +224,7 @@ class MatchPageRecentVenueAnalyticsTest extends TestCase
     {
         // No previous matches; target match kickoff is Sep 25.
         // homeRecentHomeAnalytics must be empty (0 played).
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeRecentHomeAnalytics');
@@ -247,7 +247,7 @@ class MatchPageRecentVenueAnalyticsTest extends TestCase
             'status'         => 'scheduled',
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $data = $response->viewData('homeRecentHomeAnalytics');
@@ -260,7 +260,7 @@ class MatchPageRecentVenueAnalyticsTest extends TestCase
 
     public function test_no_regression_existing_view_variables(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $keys = [

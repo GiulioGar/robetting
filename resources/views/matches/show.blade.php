@@ -247,6 +247,22 @@
         }
         return new \Illuminate\Support\HtmlString($h . '</div>');
     };
+    // Hidden source of the floating match card, from a MatchController::matchRows() row (Confronto Squadre, Statistiche Dettagliate).
+    $matchTip = function (array $u) use ($logo): string {
+        $r = ['W' => 'V', 'D' => 'N', 'L' => 'P'][$u['result']] ?? 'N';
+        $mineHome = $u['venue'] === 'C';
+        $team = fn (string $name, ?string $ext, bool $mine) => '<span class="rb-ftip__team' . ($mine ? ' is-mine' : '') . '">' . $logo('teams', $ext, $name, 'rb-ftip__logo') . '<span>' . e($name) . '</span></span>';
+        $day = $u['date'] ? ucfirst($u['date']->copy()->setTimezone('Europe/Rome')->locale('it')->translatedFormat('D j M Y')) : '';
+        $comp = ($u['competition'] ?? '') . ($u['phase_label'] ? ' · ' . $u['phase_label'] : '');
+
+        return '<span class="rb-ftip__src" hidden>'
+            . '<span class="rb-ftip__top rb-ftip__top--' . $r . '"><b>' . ['V' => 'Vittoria', 'N' => 'Pareggio', 'P' => 'Sconfitta'][$r] . '</b><span>' . e($day) . '</span></span>'
+            . '<span class="rb-ftip__mid">' . $team($u['home'], $u['home_ext'] ?? null, $mineHome)
+            . '<span class="rb-ftip__score">' . $u['home_score'] . '<i>–</i>' . $u['away_score'] . '</span>'
+            . $team($u['away'], $u['away_ext'] ?? null, ! $mineHome) . '</span>'
+            . '<span class="rb-ftip__foot">' . e($comp) . ' · ' . ($mineHome ? 'In casa' : 'In trasferta') . '</span>'
+            . '</span>';
+    };
     $kickoffIt = $kickoffRome?->copy()->locale('it');
     $standingRow = function (int $teamId) use ($pl) {
         foreach (($pl['standings']['rows'] ?? []) as $r) { if ($r['team_id'] === $teamId) { return $r; } }
@@ -843,10 +859,12 @@
 
 @if($matchViewMode === 'pre_match')
 <div class="rb-pane" data-pane="dettagli">
+@include('matches.partials.details-pane')
+@if($showTechnicalStats)
 
 {{-- Disponibilità rosa (Availability V1) — display only, does not affect the prediction.
      Data only from a PRE-MATCH-certified injuries snapshot (TeamAvailabilityCalculator). --}}
-<div class="mt-4" id="disponibilita-rosa">
+<div class="mt-4" id="disponibilita-tecnica">
     <h2 class="fs-5 fw-semibold mb-3">Disponibilità rosa</h2>
     @php
         $avFmt = fn(?float $v) => $v === null ? 'n/d' : number_format($v, 4);
@@ -905,6 +923,7 @@
     </div>
 </div>
 
+@endif
 </div>{{-- /pane dettagli --}}
 <div class="rb-pane" data-pane="h2h">
 {{-- G. H2H --}}
@@ -988,6 +1007,7 @@
      stessi dati/calculator di prima, solo spostati sotto la parte Portale.
      Non eliminati: restano tutti disponibili per verificare coerenza del
      modello. --}}
+@if($showTechnicalStats)
 <div class="rb-pane" data-pane="dettagli">
 <details open class="mt-3 pt-3 border-top" data-testid="analysis-details">
 <summary class="text-muted small text-uppercase fw-semibold mb-2">Statistiche approfondite · Dati analisi / verifica (E1–E12)</summary>
@@ -1890,6 +1910,7 @@
 
 </details>
 </div>{{-- /pane dettagli --}}
+@endif
 
 @endif
 

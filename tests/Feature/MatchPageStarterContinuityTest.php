@@ -87,7 +87,7 @@ class MatchPageStarterContinuityTest extends TestCase
 
     public function test_view_receives_home_and_away_starter_continuity(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertViewHas('homeStarterContinuity');
@@ -100,7 +100,7 @@ class MatchPageStarterContinuityTest extends TestCase
 
     public function test_section_heading_visible(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Continuità titolari');
@@ -112,7 +112,7 @@ class MatchPageStarterContinuityTest extends TestCase
 
     public function test_no_history_shows_fallback_message(): void
     {
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertSee('Dati lineup non disponibili');
@@ -134,7 +134,7 @@ class MatchPageStarterContinuityTest extends TestCase
         $this->addStarters($prev1, $this->homeTeam, $players);
         $this->addStarters($prev2, $this->homeTeam, $players); // same XI → retained = 11
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeStarterContinuity');
@@ -157,7 +157,7 @@ class MatchPageStarterContinuityTest extends TestCase
         $this->addStarters($prev1, $this->homeTeam, array_merge($core, [$extra[0]]));
         $this->addStarters($prev2, $this->homeTeam, array_merge($core, [$extra[1]]));
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeStarterContinuity');
@@ -179,7 +179,7 @@ class MatchPageStarterContinuityTest extends TestCase
             $this->addStarters($prev, $this->homeTeam, $players);
         }
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeStarterContinuity');
@@ -205,7 +205,7 @@ class MatchPageStarterContinuityTest extends TestCase
         $this->addStarters($prev1, $this->homeTeam, $groupA);
         $this->addStarters($prev2, $this->homeTeam, $groupB);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeStarterContinuity');
@@ -227,7 +227,7 @@ class MatchPageStarterContinuityTest extends TestCase
         $this->addStarters($prev1, $this->homeTeam, $full);    // complete
         $this->addStarters($prev2, $this->homeTeam, $partial); // incomplete
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeStarterContinuity');
@@ -252,7 +252,7 @@ class MatchPageStarterContinuityTest extends TestCase
         $this->addStarters($prev1, $this->homeTeam, $players);
         $this->addStarters($prev2, $this->homeTeam, $players);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeStarterContinuity');
@@ -271,7 +271,7 @@ class MatchPageStarterContinuityTest extends TestCase
         $prev    = $this->makePrev(Carbon::parse(self::TARGET)->subDays(7));
         $this->addStarters($prev, $this->homeTeam, $players);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeStarterContinuity');
@@ -300,7 +300,7 @@ class MatchPageStarterContinuityTest extends TestCase
         ]);
         $this->addStarters($future, $this->homeTeam, $players);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeStarterContinuity');
@@ -323,7 +323,7 @@ class MatchPageStarterContinuityTest extends TestCase
             'away_score_ft' => 1,
         ]);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
 
         $response->assertOk();
         $response->assertDontSee('Continuità titolari');
@@ -342,7 +342,7 @@ class MatchPageStarterContinuityTest extends TestCase
         $this->addStarters($prev, $this->homeTeam, $homePlayers);
         $this->addStarters($prev, $this->awayTeam, $awayPlayers);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $home = $response->viewData('homeStarterContinuity');
@@ -364,7 +364,7 @@ class MatchPageStarterContinuityTest extends TestCase
         $prev    = $this->makePrev(Carbon::parse(self::TARGET)->subDays(7));
         $this->addStarters($prev, $this->homeTeam, $players);
 
-        $response = $this->get(route('matches.show', $this->match));
+        $response = $this->get(route('matches.show', [$this->match, 'debug_stats' => 1]));
         $response->assertOk();
 
         $response->assertSee('Titolari confermati in media');
