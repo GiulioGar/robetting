@@ -79,7 +79,8 @@
 .rb-anim .rb-ins.is-in .rb-ins__s { animation: rb-line .55s cubic-bezier(.2,.7,.3,1) forwards; animation-delay: calc(.5s + var(--i, 0) * .35s); }
 @keyframes rb-line { to { opacity: 1; transform: none; } }
 .rb-ins__foot { margin-top: auto; font-size: .68rem; color: #9fc0b1; }
-.rb-ins--side { margin-bottom: 1rem; }
+.rb-ins--side, .rb-ins--pane { margin-bottom: 1rem; }
+.rb-ins__view { position: relative; display: flex; flex-direction: column; gap: .7rem; } .rb-ins__view[hidden] { display: none; }
 .rb-ins--inline { margin-top: 1rem; }
 
 /* standings / form / points strip */
@@ -528,6 +529,7 @@
 }
 
 /* Statistiche Dettagliate */
+.rb-pane > .rb-sec[id] { scroll-margin-top: 5.5rem; }
 .rb-dt-hd { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
 .rb-dt-note { margin: .8rem 0 0; font-size: .74rem; color: var(--rb-muted); }
 .rb-dt-note--th { margin: 0 0 1rem; }

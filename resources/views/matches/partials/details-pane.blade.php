@@ -33,7 +33,7 @@
     'defence'    => $sv('<path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6z"/>'),
     'keeper'     => $sv('<path d="M3 20V6h18v14M3 11h18M8 6v14M13 6v14M18 6v14M3 16h18"/>'),
 ]; @endphp
-<section class="rb-sec rb-sec--cs" data-testid="dt-style">
+<section class="rb-sec rb-sec--cs" id="dt-style" data-testid="dt-style">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>') !!}</span>
         <div><h2>Come giocano</h2><p>Medie a partita in questa stagione, tutte le competizioni</p></div>
@@ -67,7 +67,7 @@
     $tMax = max(1, ...array_map(fn ($x) => $x === null ? 0 : max(max($x['for']), max($x['against'])), array_values($md['timing'])));
     $goals = fn (int $n) => $n === 1 ? '1 gol' : $n . ' gol';
 @endphp
-<section class="rb-sec rb-sec--cs" data-testid="dt-timing">
+<section class="rb-sec rb-sec--cs" id="dt-timing" data-testid="dt-timing">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>') !!}</span>
         <div><h2>Quando segnano e quando subiscono</h2><p>Gol di questa stagione per minuto di gioco, tutte le competizioni</p></div>
@@ -110,7 +110,7 @@
         : ($wh['level'] === $wa['level'] ? 'Le due squadre arrivano in condizioni simili'
             : ($wh['level'] > $wa['level'] ? $dtTeams['home']['name'] : $dtTeams['away']['name']) . ' arriva più fresca alla partita');
 @endphp
-<section class="rb-sec rb-sec--cs" data-testid="dt-rest">
+<section class="rb-sec rb-sec--cs" id="dt-rest" data-testid="dt-rest">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>') !!}</span>
         <div><h2>Riposo e calendario</h2><p>{{ $restTxt }}</p></div>
@@ -150,7 +150,7 @@
 
 {{-- 4. I protagonisti della stagione --}}
 @if(array_filter($md['leaders']) !== [])
-<section class="rb-sec rb-sec--cs" data-testid="dt-leaders">
+<section class="rb-sec rb-sec--cs" id="dt-leaders" data-testid="dt-leaders">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>') !!}</span>
         <div><h2>I protagonisti della stagione</h2><p>I voti medi più alti e i migliori di ogni specialità, tutte le competizioni</p></div>
@@ -197,7 +197,7 @@
 @endif
 
 {{-- 5. Giocatori più utilizzati --}}
-<section class="rb-sec rb-sec--cs" data-testid="dt-players">
+<section class="rb-sec rb-sec--cs" id="dt-players" data-testid="dt-players">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 15c2 .8 3.2 2.5 3.5 5"/>') !!}</span>
         <div><h2>Giocatori più utilizzati</h2><p>Minuti giocati nelle ultime 5 partite della squadra</p></div>
@@ -229,7 +229,7 @@
 </section>
 
 {{-- 6. Formazione abituale --}}
-<section class="rb-sec rb-sec--cs" data-testid="dt-lineup">
+<section class="rb-sec rb-sec--cs" id="dt-lineup" data-testid="dt-lineup">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 12h16"/><circle cx="12" cy="12" r="2.5"/><path d="M9 3v3h6V3M9 21v-3h6v3"/>') !!}</span>
         <div><h2>La formazione abituale</h2><p>Gli 11 più schierati dall'inizio nelle ultime 5 partite: non è la formazione ufficiale</p></div>
@@ -346,7 +346,7 @@
     }
 @endphp
 @if($st !== null || ($mvH && $mvA))
-<section class="rb-sec rb-sec--cs" data-testid="dt-strength">
+<section class="rb-sec rb-sec--cs" id="dt-strength" data-testid="dt-strength">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v8"/>') !!}</span>
         <div><h2>Forza delle squadre</h2><p>{{ $gapTxt }}</p></div>

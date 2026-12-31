@@ -502,6 +502,11 @@ class MatchController extends Controller
         $data['formLevels'] = $this->formLevels($match);
         $data['pageLayout'] = $this->pageLayoutData($match);
         $data['matchInsight'] = $this->matchInsight($match, $data);
+        // Same box while Statistiche Dettagliate is open: a comment on the numbers of that tab.
+        $data['statsInsight'] = isset($data['matchDetails']) ? \App\Services\Matches\MatchStatsInsightBuilder::build(
+            $match->homeTeam->name, $match->awayTeam->name, $data['matchDetails'],
+            ['home' => $data['homeStarterContinuity']['average_starters_retained'] ?? null, 'away' => $data['awayStarterContinuity']['average_starters_retained'] ?? null],
+        ) : null;
         // Sidebar "Quote principali": mean bookmaker odds only (market information, no fair odd / VALUE next to them).
         $data['mainQuotes'] = $matchViewMode === 'pre_match' ? app(HomeValueComparison::class)->mainQuotes($match) : null;
 

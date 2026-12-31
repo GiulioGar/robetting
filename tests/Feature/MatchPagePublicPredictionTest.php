@@ -304,6 +304,8 @@ class MatchPagePublicPredictionTest extends TestCase
             $this->assertStringContainsString('data-signal="' . $sig['key'] . '"', $html);
         }
 
+        $this->assertStringContainsString('data-ins-view="default"', $html);
+        $this->assertStringNotContainsString('data-ins-view="dettagli"', $html);   // no statistics stored: no comment on them
         $this->assertStringContainsString('data-testid="match-insight"', $html);   // top of the sidebar on large screens
         $this->assertStringContainsString('data-insight="headline">' . e($insight['headline']) . '</p>', $html);
         $this->assertLessThan(strpos($html, 'data-testid="side-standings"') ?: PHP_INT_MAX, strpos($html, 'data-testid="match-insight"'));   // above the standings

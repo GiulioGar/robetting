@@ -101,6 +101,7 @@ final class MatchInsightBuilder
         $fh = $ctx['form']['home'] ?? null;
         $fa = $ctx['form']['away'] ?? null;
         $parts = [];
+        $bad = [];
         $strength = 0.0;
         foreach ([[$home, $fh], [$away, $fa]] as [$name, $pts]) {
             if ($pts === null) { continue; }
@@ -109,8 +110,12 @@ final class MatchInsightBuilder
                 $strength = max($strength, 1 + ($pts - self::GOOD_FORM) / 3);
             } elseif ($pts <= self::BAD_FORM) {
                 $parts[] = $name . ' attraversa un momento difficile (' . $pts . ' ' . ($pts === 1 ? 'punto' : 'punti') . ' nelle ultime 5)';
+                $bad[] = $name . ' ' . $pts . ' ' . ($pts === 1 ? 'punto' : 'punti');
                 $strength = max($strength, 1 + (self::BAD_FORM - $pts) / 3);
             }
+        }
+        if (count($bad) === 2) {
+            $parts = ['Entrambe attraversano un momento difficile: ' . implode(', ', $bad) . ' nelle ultime 5'];
         }
         if ($parts !== []) {
             $signals[] = self::signal('form', 'forma', 'info', implode(', mentre ', $parts) . '.', 'confronto', '#pane-confronto', $strength);

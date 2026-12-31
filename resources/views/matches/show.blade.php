@@ -859,6 +859,7 @@
 
 @if($matchViewMode === 'pre_match')
 <div class="rb-pane" data-pane="dettagli">
+@include('matches.partials.analysis.insight', ['insightPlace' => 'dettagli'])
 @include('matches.partials.details-pane')
 @if($showTechnicalStats)
 
@@ -2140,6 +2141,13 @@
         if (!found) { name = 'analisi'; }
         buttons.forEach(function (b) { var on = b.getAttribute('data-rb-tab') === name; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
         root.querySelectorAll('.rb-pane').forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-pane') === name); });
+        // Insight box: a tab with its own comment shows it (and plays the entrance again); every other tab keeps the default one.
+        root.querySelectorAll('.rb-ins--side').forEach(function (box) {
+            var views = box.querySelectorAll('[data-ins-view]');
+            var want = box.querySelector('[data-ins-view="' + name + '"]') ? name : 'default', changed = false;
+            views.forEach(function (v) { var off = v.getAttribute('data-ins-view') !== want; changed = changed || v.hidden !== off; v.hidden = off; });
+            if (changed && box.classList.contains('is-in')) { box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in'); }
+        });
         // Mobile: keep the active tab visible inside the horizontally scrollable tab bar (no vertical page scroll).
         var act = root.querySelector('.rb-tabs .is-active'), bar = root.querySelector('.rb-tabs');
         if (act && bar && bar.scrollWidth > bar.clientWidth) { bar.scrollTo({ left: act.parentElement.offsetLeft - (bar.clientWidth - act.parentElement.offsetWidth) / 2, behavior: 'smooth' }); }
