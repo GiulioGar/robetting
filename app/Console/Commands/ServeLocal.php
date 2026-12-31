@@ -8,8 +8,10 @@ use App\Services\DataSources\ApiFootball\ApiFootballFixtureSyncService;
 use App\Services\DataSources\ApiFootball\ApiFootballInjurySyncService;
 use App\Services\DataSources\ApiFootball\ApiFootballMatchEventSyncService;
 use App\Services\DataSources\ApiFootball\ApiFootballMatchLineupSyncService;
+use App\Services\DataSources\ApiFootball\ApiFootballMatchPlayerStatisticsSyncService;
 use App\Services\DataSources\ApiFootball\ApiFootballMatchStatisticsSyncService;
 use App\Services\DataSources\ApiFootball\ApiFootballResultRefreshService;
+use App\Services\DataSources\ApiFootball\MatchDataScope;
 use App\Services\Prediction\LatentFitMatchEligibility;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -37,6 +39,21 @@ class ServeLocal extends Command
 
     /** Unix time of the last public refresh attempt (startup or periodic); null = none yet in this process. */
     private ?int $lastPublicRefreshAt = null;
+
+    /** Player statistics (minutes, starts): checked at startup, then at most once an hour, so a match that keeps failing is not retried on every tick. */
+    public const PLAYER_STATS_INTERVAL_SECONDS = 3600;
+
+    /** Minutes after the final whistle: the feed is settled and an empty answer (stored as "no data") is not just early. */
+    private const PLAYER_STATS_GRACE_MINUTES = 60;
+
+    /** Only matches this recent are filled automatically; older gaps belong to robetting:backfill-player-statistics. */
+    private const PLAYER_STATS_MAX_AGE_DAYS = 30;
+
+    /** One API call per match: cap per run, most recent first, the rest at the next run. */
+    private const PLAYER_STATS_MAX_PER_RUN = 60;
+
+    /** Unix time of the last player statistics run (startup or periodic); null = none yet in this process. */
+    private ?int $lastPlayerStatsAt = null;
 
     public function handle(
         ApiFootballResultRefreshService       $refreshService,
@@ -102,6 +119,7 @@ class ServeLocal extends Command
             $this->runLiveStats($statsService);
             $this->runPendingStats($statsService);
             $this->runPendingEvents($eventsService);
+            $this->runPeriodicPlayerStats();
             $this->runPendingInjuries($injuriesService);
             $this->runPeriodicOddsSync();
             $this->runPeriodicOfficialCapture();
@@ -152,6 +170,9 @@ class ServeLocal extends Command
 
         $this->info('[startup] Syncing pending events...');
         $this->runPendingEvents($eventsService);
+
+        $this->info('[startup] Syncing recent player statistics...');
+        $this->runPeriodicPlayerStats();
 
         $this->info('[startup] Syncing pending injuries (72h window)...');
         $this->runPendingInjuries($injuriesService);
@@ -505,6 +526,37 @@ class ServeLocal extends Command
         if ($result['candidates'] > 0) {
             $this->line("[pending-events] candidates={$result['candidates']}  synced={$result['synced']}  failed={$result['failed']}  api_calls={$result['api_calls']}");
         }
+    }
+
+    /**
+     * Player statistics (/fixtures/players) of the recent core-league matches: minutes and starts behind the squad blocks of the match
+     * page, the absence weights and two Candidate47 continuity features. Fail-safe: never stops the startup or the loop.
+     *
+     * @return bool true when the sync was invoked
+     */
+    public function runPeriodicPlayerStats(?int $now = null): bool
+    {
+        $now ??= time();
+        if ($this->lastPlayerStatsAt !== null && $now - $this->lastPlayerStatsAt < self::PLAYER_STATS_INTERVAL_SECONDS) {
+            return false;
+        }
+        $this->lastPlayerStatsAt = $now;
+
+        try {
+            $r = app(ApiFootballMatchPlayerStatisticsSyncService::class)->syncPending(
+                self::PLAYER_STATS_GRACE_MINUTES,
+                self::PLAYER_STATS_MAX_AGE_DAYS,
+                self::PLAYER_STATS_MAX_PER_RUN,
+                [MatchDataScope::CORE],
+            );
+            if ($r['candidates'] > 0) {
+                $this->line("[player-stats] candidates={$r['candidates']}  synced={$r['synced']}  failed={$r['failed']}  api_calls={$r['api_calls']}");
+            }
+        } catch (\Throwable $e) {
+            $this->error('[player-stats] sync failed: ' . $e->getMessage());
+        }
+
+        return true;
     }
 
     private function runPendingLineups(ApiFootballMatchLineupSyncService $service): void

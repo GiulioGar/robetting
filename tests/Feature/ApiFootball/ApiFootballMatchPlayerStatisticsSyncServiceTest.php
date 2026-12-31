@@ -603,6 +603,31 @@ class ApiFootballMatchPlayerStatisticsSyncServiceTest extends TestCase
         $this->assertSame(1, MatchPlayerStatistic::count());
     }
 
+    public function test_sync_pending_bounds_age_and_number_of_matches_most_recent_first(): void
+    {
+        Http::fake(['*fixtures/players*' => Http::response($this->response([$this->playerItem(1, 'P')], []), 200)]);
+        $add = function (int $daysAgo, string $ext): FootballMatch {
+            $m = $this->match->replicate();
+            $m->kickoff_at = now()->subDays($daysAgo);
+            $m->definitive_at = now()->subDays($daysAgo)->addHours(2);
+            $m->save();
+            MatchExternalId::create(['match_id' => $m->id, 'data_source_id' => $this->ds->id, 'external_id' => $ext]);
+
+            return $m;
+        };
+        $recent = $add(5, '700005');
+        $old    = $add(60, '700060');
+
+        $first = $this->service()->syncPending(10, 30, 1);
+        $this->assertSame(1, $first['api_calls']);
+        $this->assertNotNull($this->match->fresh()->player_stats_fetched_at);   // the most recent one
+        $this->assertNull($recent->fresh()->player_stats_fetched_at);
+
+        $this->assertSame(1, $this->service()->syncPending(10, 30, 10)['api_calls']);
+        $this->assertNotNull($recent->fresh()->player_stats_fetched_at);
+        $this->assertNull($old->fresh()->player_stats_fetched_at);              // older than 30 days: never automatic
+    }
+
     public function test_sync_pending_skips_match_within_grace_period(): void
     {
         // definitive_at just 2 minutes ago — still within 10-min grace

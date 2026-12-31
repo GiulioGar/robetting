@@ -130,9 +130,13 @@ class ApiFootballMatchPlayerStatisticsSyncService
      * Grace anchor: definitive_at (not kickoff_at), so extra-time/penalties matches are safe.
      * Legacy fallback: kickoff_at + 90 + grace for rows where definitive_at IS NULL.
      *
+     * The automatic update (ServeLocal) bounds the run with $maxAgeDays and $limit (most recent matches first): without them every
+     * past season with missing player statistics is a candidate.
+     *
+     * @param  array<int, string>|null  $allowedScopes  MatchDataScope scopes; null = [CORE, TEAM_HISTORY]
      * @return array{status:string,candidates:int,synced:int,failed:int,api_calls:int}
      */
-    public function syncPending(int $gracePeriodMinutes = 10): array
+    public function syncPending(int $gracePeriodMinutes = 10, ?int $maxAgeDays = null, ?int $limit = null, ?array $allowedScopes = null): array
     {
         $ds           = $this->dataSource();
         $cutoff       = now()->subMinutes($gracePeriodMinutes);
@@ -148,9 +152,11 @@ class ApiFootballMatchPlayerStatisticsSyncService
                              ->where('kickoff_at', '<=', $legacyCutoff);
                       });
                 })
+                ->when($maxAgeDays !== null, fn ($q) => $q->where('kickoff_at', '>=', now()->subDays($maxAgeDays)))
+                ->orderByDesc('kickoff_at')
                 ->get(['id', 'competition_id', 'season_id', 'home_team_id', 'away_team_id']),
-            [MatchDataScope::CORE, MatchDataScope::TEAM_HISTORY],
-        )->pluck('id');
+            $allowedScopes ?? [MatchDataScope::CORE, MatchDataScope::TEAM_HISTORY],
+        )->pluck('id')->when($limit !== null, fn ($ids) => $ids->take($limit));
 
         if ($definitiveIds->isEmpty()) {
             return ['status' => 'ok', 'candidates' => 0, 'synced' => 0, 'failed' => 0, 'api_calls' => 0];
