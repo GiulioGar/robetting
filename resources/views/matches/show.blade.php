@@ -330,7 +330,7 @@
     @if($matchViewMode === 'pre_match')
     <li class="flex-fill d-flex" role="presentation"><button type="button" role="tab" aria-selected="false" data-rb-tab="confronto">Confronto Squadre</button></li>
     <li class="flex-fill d-flex" role="presentation"><button type="button" role="tab" aria-selected="false" data-rb-tab="dettagli">Statistiche Dettagliate</button></li>
-    <li class="flex-fill d-flex" role="presentation"><button type="button" role="tab" aria-selected="false" data-rb-tab="h2h">H2H</button></li>
+    <li class="flex-fill d-flex" role="presentation"><button type="button" role="tab" aria-selected="false" data-rb-tab="grafici">Grafici</button></li>
     @endif
     <li class="flex-fill d-flex" role="presentation"><button type="button" role="tab" aria-selected="false" data-rb-tab="quote">Quote e Valore</button></li>
 </ul>
@@ -851,8 +851,8 @@
 @include('matches.partials.scope-stats', ['sc' => $scopes['competition']])
 </div>
 <div class="rb-cs-go">
-    @include('matches.partials.cta', ['href' => '#pane-h2h', 'go' => 'h2h', 'label' => 'Precedenti tra le due squadre', 'icon' => 'swap'])
-    @include('matches.partials.cta', ['href' => '#pane-dettagli', 'go' => 'dettagli', 'label' => 'Statistiche dettagliate', 'icon' => 'chart'])
+    @include('matches.partials.cta', ['href' => '#pane-grafici', 'go' => 'grafici', 'label' => 'Grafici', 'icon' => 'chart'])
+    @include('matches.partials.cta', ['href' => '#pane-dettagli', 'go' => 'dettagli', 'label' => 'Statistiche dettagliate', 'icon' => 'table'])
 </div>
 </div>{{-- /stats-scope-root --}}
 </div>{{-- /pane confronto --}}
@@ -928,80 +928,9 @@
 
 @endif
 </div>{{-- /pane dettagli --}}
-<div class="rb-pane" data-pane="h2h">
-{{-- G. H2H --}}
-<div class="mt-4">
-    <h2 class="fs-5 fw-semibold mb-3">Precedenti <span class="text-muted small fw-normal">(stessa competition, prima del match)</span></h2>
-    @if($headToHead['total_h2h'] === 0)
-    <p class="text-muted">Nessun precedente disponibile.</p>
-    @else
-    <div class="card mb-3">
-        <div class="card-body p-3">
-            <div class="row text-center">
-                <div class="col-4">
-                    <div class="fw-bold fs-5">{{ $headToHead['target_home_team_wins'] }}</div>
-                    <div class="text-muted small">{{ $match->homeTeam->name }}</div>
-                </div>
-                <div class="col-4">
-                    <div class="fw-bold fs-5">{{ $headToHead['draws'] }}</div>
-                    <div class="text-muted small">Pareggi</div>
-                </div>
-                <div class="col-4">
-                    <div class="fw-bold fs-5">{{ $headToHead['target_away_team_wins'] }}</div>
-                    <div class="text-muted small">{{ $match->awayTeam->name }}</div>
-                </div>
-            </div>
-            <hr>
-            <div class="row text-center">
-                <div class="col-4">
-                    <div class="fw-bold">{{ $pct($headToHead['btts']['percentage']) }}</div>
-                    <div class="text-muted small">GG ({{ $headToHead['btts']['count'] }}/{{ $headToHead['btts']['total'] }})</div>
-                </div>
-                <div class="col-4">
-                    <div class="fw-bold">{{ $pct($headToHead['over_2_5']['percentage']) }}</div>
-                    <div class="text-muted small">Over 2.5 ({{ $headToHead['over_2_5']['count'] }}/{{ $headToHead['over_2_5']['total'] }})</div>
-                </div>
-                <div class="col-4">
-                    <div class="fw-bold">{{ $avg($headToHead['avg_total_goals']) }}</div>
-                    <div class="text-muted small">Media gol</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="card">
-        <div class="table-responsive">
-            <table class="table table-sm mb-0 align-middle">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-3">Data</th>
-                        <th class="text-end">Casa</th>
-                        <th class="text-center" style="width:90px">Risultato</th>
-                        <th>Trasferta</th>
-                        <th class="pe-3">Stagione</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($h2hMatches as $h)
-                    @php $hKickoff = $h->kickoff_at?->copy()->setTimezone('Europe/Rome'); @endphp
-                    <tr>
-                        <td class="ps-3 text-muted small text-nowrap">{{ $hKickoff?->format('d/m/Y') ?? '–' }}</td>
-                        <td class="text-end fw-semibold">{{ $h->homeTeam->name }}</td>
-                        <td class="text-center fw-bold">
-                            <a href="{{ route('matches.show', $h->id) }}" class="link-body-emphasis text-decoration-none">{{ $h->home_score_ft }} – {{ $h->away_score_ft }}</a>
-                        </td>
-                        <td class="fw-semibold">{{ $h->awayTeam->name }}</td>
-                        <td class="pe-3 text-muted small">{{ $h->season->name }}</td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    </div>
-    @endif
-</div>
-
-</div>{{-- /pane h2h --}}
+<div class="rb-pane" id="pane-grafici" data-pane="grafici">
+@include('matches.partials.charts-pane')
+</div>{{-- /pane grafici --}}
 @endif
 
 @if($matchViewMode === 'pre_match')
@@ -2069,8 +1998,10 @@
 @endif
 
 @if($matchViewMode === 'pre_match' && isset($h2hMatches) && count($h2hMatches) > 0)
-<section class="rb-sidecard" data-testid="side-h2h">
-    <h3>Confronto diretto <span class="text-muted fw-normal small">(ultime {{ min(5, count($h2hMatches)) }})</span></h3>
+<section class="rb-sidecard" id="side-h2h" data-testid="side-h2h">
+    <h3>Precedenti in {{ $match->competition->name }}</h3>
+    @php $wins = fn (int $n, string $team) => $n . ' ' . ($n === 1 ? 'vittoria' : 'vittorie') . ' ' . $team; @endphp
+    <p class="text-muted small mb-2">{{ $wins($headToHead['target_home_team_wins'], $match->homeTeam->name) }}, {{ $headToHead['draws'] }} {{ $headToHead['draws'] === 1 ? 'pareggio' : 'pareggi' }}, {{ $wins($headToHead['target_away_team_wins'], $match->awayTeam->name) }}</p>
     <table class="table table-sm align-middle">
         <tbody>
         @foreach(collect($h2hMatches)->take(5) as $h)
@@ -2082,7 +2013,6 @@
         @endforeach
         </tbody>
     </table>
-    @include('matches.partials.cta', ['href' => '#h2h', 'go' => 'h2h', 'label' => 'Tutti i precedenti', 'icon' => 'swap'])
 </section>
 @endif
 

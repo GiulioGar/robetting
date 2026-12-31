@@ -153,7 +153,7 @@ final class MatchInsightBuilder
                 default => null,
             };
             if ($text !== null) {
-                $signals[] = self::signal('h2h', 'precedenti', 'info', $text, 'h2h', '#h2h', 0.4);
+                $signals[] = self::signal('h2h', 'precedenti', 'info', $text, 'analisi', '#side-h2h', 0.4);
             }
         }
 

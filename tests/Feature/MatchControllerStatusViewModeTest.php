@@ -175,7 +175,6 @@ class MatchControllerStatusViewModeTest extends TestCase
 
         $posConfronto = strpos($html, 'La stagione a confronto');
         $posSplit     = strpos($html, 'In casa e in trasferta');
-        $posH2H       = strpos($html, 'Precedenti');
         $posAnalisi   = strpos($html, 'Dati analisi / verifica');
         $posElo       = strpos($html, 'Forza dinamica Elo');
         $posOpponentQ = strpos($html, 'Qualità avversari recenti');
@@ -188,7 +187,7 @@ class MatchControllerStatusViewModeTest extends TestCase
         // Portale blocks all precede the Analisi/Verifica separator.
         $this->assertLessThan($posAnalisi, $posConfronto);
         $this->assertLessThan($posAnalisi, $posSplit);
-        $this->assertLessThan($posAnalisi, $posH2H);
+        $response->assertSee('data-testid="side-h2h"', false);   // the previous meetings live in the sidebar
         // Technical blocks all follow it.
         $this->assertGreaterThan($posAnalisi, $posElo);
         $this->assertGreaterThan($posAnalisi, $posOpponentQ);

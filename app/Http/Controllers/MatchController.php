@@ -26,6 +26,7 @@ use App\Models\Prediction;
 use App\Services\Matches\ConfirmedZeroCards;
 use App\Services\Matches\HomeFinishedMarketResolver;
 use App\Services\Matches\HomeFinishedTimeline;
+use App\Services\Matches\MatchChartsBuilder;
 use App\Services\Matches\MatchDetailsBuilder;
 use App\Services\Matches\MatchMarketOddsBuilder;
 use App\Services\Odds\HomeOddsObservatory;
@@ -741,6 +742,21 @@ class MatchController extends Controller
         })->all();
     }
 
+    /**
+     * Name and crest of the teams drawn on the map of the competition.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, array{name: string, ext: ?string}>
+     */
+    private function mapTeams(array $ids): array
+    {
+        $crests = \DB::table('team_external_ids as te')->join('data_sources as ds', 'ds.id', '=', 'te.data_source_id')
+            ->where('ds.slug', 'api-football')->whereIn('te.team_id', $ids)->pluck('te.external_id', 'te.team_id');
+
+        return \DB::table('teams')->whereIn('id', $ids)->pluck('name', 'id')
+            ->map(fn ($name, $id) => ['name' => (string) $name, 'ext' => isset($crests[$id]) ? (string) $crests[$id] : null])->all();
+    }
+
     /** The load arrays are keyed by player id: copy the id into each row. */
     private function withPlayerIds(array $load): array
     {
@@ -1279,6 +1295,14 @@ class MatchController extends Controller
         $allCompetitionStatistics = PreferredMatchStatisticResolver::forMatchIds(
             $allCompetitionPrevious->pluck('id')
         );
+        // Grafici (display only): goals against expected goals, map of the competition, shot zones, ratings of the usual eleven.
+        $matchCharts = ['map' => MatchChartsBuilder::leagueMap($allCompetitionPrevious, $allCompetitionStatistics, (int) $match->home_team_id, (int) $match->away_team_id)];
+        foreach (['home' => [(int) $match->home_team_id, $homeTotalSeason], 'away' => [(int) $match->away_team_id, $awayTotalSeason]] as $side => [$sideId, $sideMatches]) {
+            $matchCharts['finishing'][$side] = MatchChartsBuilder::finishing($sideId, $sideMatches, $matchStatistics);
+            $matchCharts['zones'][$side] = MatchChartsBuilder::shotZones($sideId, $sideMatches, $matchStatistics);
+            $matchCharts['ratings'][$side] = MatchChartsBuilder::ratings($sideId, $sideMatches, collect($usualEleven[$side]['lines'])->flatten(1)->pluck('player_id')->all());
+        }
+        $matchCharts['map_teams'] = $matchCharts['map'] === null ? [] : $this->mapTeams(array_keys($matchCharts['map']['teams']));
         $leagueContext = CompetitionStatisticsCalculator::calculateLeagueContext(
             $allCompetitionPrevious,
             $allCompetitionStatistics
@@ -1348,6 +1372,7 @@ class MatchController extends Controller
             'awayTopPlayers'      => $awayTopPlayers,
             'keyPlayers'          => $keyPlayers,
             'matchDetails'        => $matchDetails,
+            'matchCharts'         => $matchCharts,
             'homeAgeProfile'           => $homeAgeProfile,
             'awayAgeProfile'           => $awayAgeProfile,
             'homeStarterContinuity'    => $homeStarterContinuity,
