@@ -1,12 +1,15 @@
 {{-- "Il nostro insight": headline + the most notable signals picked by MatchInsightBuilder (controller: $matchInsight). Rendered at the top
      of the sidebar on large screens and under the prediction on small ones ($insightPlace = side|inline; only the sidebar copy carries
      the test id). The sidebar copy also holds the comment on Statistiche Dettagliate ($statsInsight), shown by the tab script while that tab
-     is open; $insightPlace = dettagli is the small-screen copy at the top of that tab. Presentation only: never a betting suggestion. --}}
+     is open, and the two on Confronto Squadre ($compareInsight, one per scope). $insightPlace = dettagli|confronto-total|confronto-competition
+     are the small-screen copies at the top of those tabs. Presentation only: never a betting suggestion. --}}
 @php
     $mi = $matchInsight ?? null;
     $place = $insightPlace ?? 'side';
     $isSide = $place === 'side';
-    $insViews = array_filter($place === 'dettagli' ? ['dettagli' => $statsInsight ?? null] : ['default' => $mi, 'dettagli' => $isSide ? ($statsInsight ?? null) : null]);
+    $insTabs = ['dettagli' => $statsInsight ?? null, 'confronto-total' => $compareInsight['total'] ?? null, 'confronto-competition' => $compareInsight['competition'] ?? null];
+    $inTab = array_key_exists($place, $insTabs);
+    $insViews = array_filter($inTab ? [$place => $insTabs[$place]] : ['default' => $mi] + ($isSide ? $insTabs : []));
     $s = fn (string $p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . $p . '</svg>';
     $catIcons = [
         'gol'        => $s('<path d="M2.5 19V6h19v13"/><path d="M2.5 10h19M7 6v13M17 6v13" stroke-width="1" opacity=".5"/><circle cx="12" cy="14.5" r="3" fill="currentColor"/>'),
@@ -23,7 +26,7 @@
     ];
 @endphp
 @if($insViews !== [])
-<aside class="rb-ins rb-ins--{{ $isSide ? 'side d-none d-lg-block' : ($place === 'dettagli' ? 'pane' . ($mi !== null ? ' d-lg-none' : '') : 'inline d-lg-none') }}" @if($isSide) data-testid="match-insight" @endif aria-label="Il nostro insight">
+<aside class="rb-ins rb-ins--{{ $isSide ? 'side d-none d-lg-block' : ($inTab ? 'pane' . ($mi !== null ? ' d-lg-none' : '') : 'inline d-lg-none') }}" @if($isSide) data-testid="match-insight" @endif aria-label="Il nostro insight">
     <div class="rb-ins__in">
         <span class="rb-ins__stars" aria-hidden="true"></span>
         @foreach($insViews as $insKey => $mi)
@@ -33,7 +36,7 @@
             <p class="rb-ins__bubble" data-insight="headline">{{ $mi['headline'] }}</p>
         </div>
         @if($mi['signals'] !== [])
-        <div class="rb-ins__lbl">{{ $insKey === 'dettagli' ? 'Cosa dicono i numeri' : 'Da tenere d\'occhio' }}</div>
+        <div class="rb-ins__lbl">{{ $insKey !== 'default' ? 'Cosa dicono i numeri' : 'Da tenere d\'occhio' }}</div>
         <ul class="rb-ins__sig">
             @foreach($mi['signals'] as $sig)
             <li class="rb-ins__s rb-ins__s--{{ $sig['tone'] }}" style="--i: {{ $loop->index }}" data-signal="{{ $sig['key'] }}">

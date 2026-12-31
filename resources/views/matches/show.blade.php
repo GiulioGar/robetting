@@ -843,9 +843,11 @@
 </section>
 
 <div data-scope-panel="total" data-testid="scope-panel-total">
+@include('matches.partials.analysis.insight', ['insightPlace' => 'confronto-total'])
 @include('matches.partials.scope-stats', ['sc' => $scopes['total']])
 </div>
 <div data-scope-panel="competition" data-testid="scope-panel-competition">
+@include('matches.partials.analysis.insight', ['insightPlace' => 'confronto-competition'])
 @include('matches.partials.scope-stats', ['sc' => $scopes['competition']])
 </div>
 <div class="rb-cs-go">
@@ -2135,24 +2137,31 @@
     var root = document.querySelector('.rb-match');
     if (!root) { return; }
     var buttons = root.querySelectorAll('[data-rb-tab]');
+    // Insight box: a tab with its own comment shows it (and plays the entrance again); every other tab keeps the default one.
+    // Confronto Squadre has one comment per scope: it follows the "Tutte le partite | Solo ..." selector.
+    function insight(name) {
+        var comp = document.getElementById('scope-competition');
+        var key = name === 'confronto' ? 'confronto-' + (comp && comp.checked ? 'competition' : 'total') : name;
+        root.querySelectorAll('.rb-ins--side').forEach(function (box) {
+            var views = box.querySelectorAll('[data-ins-view]');
+            var want = box.querySelector('[data-ins-view="' + key + '"]') ? key : 'default', changed = false;
+            views.forEach(function (v) { var off = v.getAttribute('data-ins-view') !== want; changed = changed || v.hidden !== off; v.hidden = off; });
+            if (changed && box.classList.contains('is-in')) { box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in'); }
+        });
+    }
     function activate(name) {
         var found = false;
         buttons.forEach(function (b) { var on = b.getAttribute('data-rb-tab') === name; found = found || on; });
         if (!found) { name = 'analisi'; }
         buttons.forEach(function (b) { var on = b.getAttribute('data-rb-tab') === name; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
         root.querySelectorAll('.rb-pane').forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-pane') === name); });
-        // Insight box: a tab with its own comment shows it (and plays the entrance again); every other tab keeps the default one.
-        root.querySelectorAll('.rb-ins--side').forEach(function (box) {
-            var views = box.querySelectorAll('[data-ins-view]');
-            var want = box.querySelector('[data-ins-view="' + name + '"]') ? name : 'default', changed = false;
-            views.forEach(function (v) { var off = v.getAttribute('data-ins-view') !== want; changed = changed || v.hidden !== off; v.hidden = off; });
-            if (changed && box.classList.contains('is-in')) { box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in'); }
-        });
+        insight(name);
         // Mobile: keep the active tab visible inside the horizontally scrollable tab bar (no vertical page scroll).
         var act = root.querySelector('.rb-tabs .is-active'), bar = root.querySelector('.rb-tabs');
         if (act && bar && bar.scrollWidth > bar.clientWidth) { bar.scrollTo({ left: act.parentElement.offsetLeft - (bar.clientWidth - act.parentElement.offsetWidth) / 2, behavior: 'smooth' }); }
     }
     root.classList.add('rb-js');
+    root.querySelectorAll('input[name="stats-scope"]').forEach(function (i) { i.addEventListener('change', function () { insight('confronto'); }); });
     buttons.forEach(function (b) { b.addEventListener('click', function () { activate(b.getAttribute('data-rb-tab')); try { history.replaceState(null, '', '#' + b.getAttribute('data-rb-tab')); } catch (e) {} }); });
     document.querySelectorAll('[data-rb-go]').forEach(function (a) {
         a.addEventListener('click', function (e) {

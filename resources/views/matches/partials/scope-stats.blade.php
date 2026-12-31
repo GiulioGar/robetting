@@ -76,7 +76,7 @@
 @endphp
 
 {{-- 1. La stagione a confronto --}}
-<section class="rb-sec rb-sec--cs" data-testid="cs-season-{{ $k }}">
+<section class="rb-sec rb-sec--cs" id="cs-season-{{ $k }}" data-testid="cs-season-{{ $k }}">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>') !!}</span>
         <div><h2>La stagione a confronto</h2><p>Risultati e numeri fino a questa partita</p></div>
@@ -124,7 +124,7 @@
 </section>
 
 {{-- 2. Forma recente: last 10 results + the latest 5 matches, both newest first --}}
-<section class="rb-sec rb-sec--cs" data-testid="recent-matches-{{ $k }}">
+<section class="rb-sec rb-sec--cs" id="recent-matches-{{ $k }}" data-testid="recent-matches-{{ $k }}">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $sv('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>') !!}</span>
         <div><h2>Forma recente</h2><p>Dalla partita più recente: passa sopra o tocca un risultato per i dettagli</p></div>
@@ -166,7 +166,7 @@
 </section>
 
 {{-- 3. In casa / In trasferta --}}
-<section class="rb-sec rb-sec--cs" data-testid="cs-venue-{{ $k }}">
+<section class="rb-sec rb-sec--cs" id="cs-venue-{{ $k }}" data-testid="cs-venue-{{ $k }}">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $ic['home'] !!}</span>
         <div><h2>In casa e in trasferta</h2><p>{{ $match->homeTeam->name }} nelle partite in casa, {{ $match->awayTeam->name }} in quelle fuori casa</p></div>
@@ -215,7 +215,7 @@
     ];
     $hasTrend = $mh['coverage']['full_time'] > 0 || $ma['coverage']['full_time'] > 0;
 @endphp
-<section class="rb-sec rb-sec--cs" data-testid="cs-trend-{{ $k }}">
+<section class="rb-sec rb-sec--cs" id="cs-trend-{{ $k }}" data-testid="cs-trend-{{ $k }}">
     <div class="rb-sec__head">
         <span class="rb-sec__ic" aria-hidden="true">{!! $ic['goal'] !!}</span>
         <div><h2>Tendenze gol</h2><p>Quante volte è successo nelle partite di questa stagione</p></div>

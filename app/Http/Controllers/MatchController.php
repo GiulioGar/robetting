@@ -502,6 +502,9 @@ class MatchController extends Controller
         $data['formLevels'] = $this->formLevels($match);
         $data['pageLayout'] = $this->pageLayoutData($match);
         $data['matchInsight'] = $this->matchInsight($match, $data);
+        // Same box while Confronto Squadre is open: one comment per scope (all matches | this competition).
+        $data['compareInsight'] = array_map(fn (array $scope) => \App\Services\Matches\MatchComparisonInsightBuilder::build(
+            $match->homeTeam->name, $match->awayTeam->name, $scope, $match->competition->name), $data['scopes'] ?? []);
         // Same box while Statistiche Dettagliate is open: a comment on the numbers of that tab.
         $data['statsInsight'] = isset($data['matchDetails']) ? \App\Services\Matches\MatchStatsInsightBuilder::build(
             $match->homeTeam->name, $match->awayTeam->name, $data['matchDetails'],
