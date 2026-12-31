@@ -71,6 +71,17 @@ class ConfirmedZeroCardsTest extends TestCase
         $this->assertSame([2, 1, 1, null], $this->apply($this->stat($yellows + ['home_red_cards' => 1], ['goal'])), 'missing on one side only: left alone');
     }
 
+    public function test_team_page_averages_count_the_confirmed_zeros(): void
+    {
+        $this->stat(['home_yellow_cards' => 2, 'away_yellow_cards' => 1, 'home_red_cards' => 1, 'away_red_cards' => 0], ['red_card']);
+        $this->stat(['home_yellow_cards' => 1, 'away_yellow_cards' => 1], ['goal']);
+
+        $t = $this->get(route('teams.show', $this->a))->assertOk()->viewData('seasonAnalytics')['technical'];
+
+        $this->assertSame(0.5, $t['avg_red_cards']);   // 1 red in 2 matches, not in 1
+        $this->assertSame(1.5, $t['avg_yellow_cards']);
+    }
+
     public function test_original_rows_are_not_modified(): void
     {
         $s = $this->stat([], ['goal']);

@@ -271,7 +271,7 @@
             {{ $logo('teams', $pl['logos']['home'] ?? null, $match->homeTeam->name) }}
             <div>
                 {{ $formPills($formLevels['home'] ?? null) }}
-                @if(($formLevels['home']['available'] ?? false) && !empty($formLevels['home']['results']))<div class="rb-hero__cap">Ultime 5 partite</div>@endif
+                @if(($formLevels['home']['available'] ?? false) && !empty($formLevels['home']['results']))<div class="rb-hero__cap">Ultime 5, dalla più recente</div>@endif
                 {{ $formBadge($formLevels['home'] ?? null, 'home') }}
             </div>
         </div>
@@ -302,7 +302,7 @@
             {{ $logo('teams', $pl['logos']['away'] ?? null, $match->awayTeam->name) }}
             <div>
                 {{ $formPills($formLevels['away'] ?? null) }}
-                @if(($formLevels['away']['available'] ?? false) && !empty($formLevels['away']['results']))<div class="rb-hero__cap">Ultime 5 partite</div>@endif
+                @if(($formLevels['away']['available'] ?? false) && !empty($formLevels['away']['results']))<div class="rb-hero__cap">Ultime 5, dalla più recente</div>@endif
                 {{ $formBadge($formLevels['away'] ?? null, 'away') }}
             </div>
         </div>

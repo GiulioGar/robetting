@@ -716,8 +716,8 @@ class MatchController extends Controller
                 ->selectSub($crestOf('matches.away_team_id'), 'away_ext')
                 ->get();
             $levels[$side] = TeamFormLevelCalculator::calculate($recent, $teamId, $match->kickoff_at);
-            // Display only: V/N/P of the same last-5 matches (oldest -> newest), for the banner pills.
-            $ordered = $recent->sortBy('kickoff_at')->values();
+            // Display only: V/N/P of the same last-5 matches (newest first, like Confronto Squadre), for the banner pills.
+            $ordered = $recent->values();
             $outcome = function ($m) use ($teamId) {
                 $isHome = (int) $m->home_team_id === $teamId;
                 $gf = $isHome ? $m->home_score_ft : $m->away_score_ft;

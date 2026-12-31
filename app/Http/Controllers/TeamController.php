@@ -9,6 +9,7 @@ use App\Models\Team;
 use App\Models\TeamMarketValueSnapshot;
 use App\Services\Analytics\TeamAnalyticsCalculator;
 use App\Services\Analytics\TeamEloCalculator;
+use App\Services\Matches\ConfirmedZeroCards;
 use App\Services\Matches\PreferredMatchStatisticResolver;
 use Carbon\Carbon;
 use Illuminate\View\View;
@@ -50,7 +51,8 @@ class TeamController extends Controller
 
         $nextMatch = $this->resolveNextMatch($team);
 
-        $matchStatistics = PreferredMatchStatisticResolver::forMatchIds($finished->pluck('id'));
+        // A card count left empty by the provider is 0 when the match events confirm it (same rule as the match page).
+        $matchStatistics = ConfirmedZeroCards::apply(PreferredMatchStatisticResolver::forMatchIds($finished->pluck('id')));
 
         $seasonAnalytics = TeamAnalyticsCalculator::calculate($matches, $team->id, $matchStatistics);
         $homeAnalytics   = TeamAnalyticsCalculator::calculate($homeMatches, $team->id, $matchStatistics);
